@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no"
+    />
+    <title>Fahrrad</title>
+    <meta name="description" content="Tacho und Track für die Fahrt mit dem Rad" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Fahrrad" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="style.css" />
+
+    <!-- Theme vor dem ersten Zeichnen setzen, damit es nicht hell aufblitzt. -->
+    <script>
+      try {
+        const t = localStorage.getItem('fahrrad-theme')
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div class="app">
+      <header class="bar">
+        <div class="status">
+          <span class="pill" id="gps" data-level="none">
+            <span class="dot"></span><span id="gps-text">GPS sucht …</span>
+          </span>
+          <span class="pill" id="wake" data-level="warn" hidden>
+            <span class="dot"></span><span id="wake-text">Display geht aus</span>
+          </span>
+        </div>
+        <div class="bar-actions">
+          <button class="icon-btn" id="btn-theme" type="button" aria-label="Darstellung wechseln">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2" />
+              <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="btn-rides" type="button" aria-label="Gespeicherte Fahrten">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M8 6h12M8 12h12M8 18h12"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+              <circle cx="4" cy="6" r="1.4" fill="currentColor" />
+              <circle cx="4" cy="12" r="1.4" fill="currentColor" />
+              <circle cx="4" cy="18" r="1.4" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="speed" aria-live="off">
+        <div class="speed-value">
+          <span id="speed-int">–</span><span class="speed-dec" id="speed-dec"></span>
+        </div>
+        <div class="speed-unit">
+          km/h <span class="badge" id="badge" hidden>Pause</span>
+        </div>
+      </section>
+
+      <section class="stats">
+        <div class="stat">
+          <div class="stat-label">Distanz</div>
+          <div class="stat-value"><span id="distance">0,00</span><small>km</small></div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Fahrzeit</div>
+          <div class="stat-value"><span id="duration">0:00:00</span></div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Ø</div>
+          <div class="stat-value"><span id="average">0,0</span><small>km/h</small></div>
+        </div>
+      </section>
+
+      <div class="map-wrap">
+        <div id="map" class="map"></div>
+        <button class="map-btn" id="btn-follow" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.5" fill="currentColor" />
+            <path
+              d="M12 2v4M12 18v4M2 12h4M18 12h4"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+            <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+          </svg>
+          Folgen
+        </button>
+      </div>
+
+      <footer class="controls">
+        <button class="btn primary" id="btn-start" type="button">Start</button>
+        <button class="btn" id="btn-pause" type="button" hidden>Pause</button>
+        <button class="btn primary" id="btn-resume" type="button" hidden>Weiter</button>
+        <button class="btn danger" id="btn-stop" type="button" hidden>Stopp</button>
+      </footer>
+    </div>
+
+    <!-- Liste der gespeicherten Fahrten -->
+    <section class="sheet" id="rides" hidden aria-labelledby="rides-title">
+      <header class="sheet-bar">
+        <h1 id="rides-title">Fahrten</h1>
+        <button class="text-btn" type="button" data-close="rides">Fertig</button>
+      </header>
+      <div class="sheet-body">
+        <ul class="ride-list" id="ride-list"></ul>
+        <p class="empty" id="rides-empty" hidden>Noch keine Fahrten gespeichert.</p>
+        <p class="version" id="version"></p>
+      </div>
+    </section>
+
+    <!-- Einzelne Fahrt -->
+    <section class="sheet" id="detail" hidden aria-labelledby="detail-title">
+      <header class="sheet-bar">
+        <button class="text-btn back" type="button" data-close="detail">‹ Fahrten</button>
+        <h1 id="detail-title">Fahrt</h1>
+        <span class="bar-spacer"></span>
+      </header>
+      <div class="sheet-body">
+        <div class="detail-map" id="detail-map"></div>
+        <dl class="detail-stats" id="detail-stats"></dl>
+        <div class="detail-actions">
+          <button class="btn primary" id="btn-gpx" type="button">GPX exportieren</button>
+          <button class="btn danger" id="btn-delete" type="button">Fahrt löschen</button>
+        </div>
+      </div>
+    </section>
+
+    <dialog class="dialog" id="dialog">
+      <form method="dialog">
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-text"></p>
+        <div class="dialog-buttons" id="dialog-buttons"></div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script src="app.js"></script>
+  </body>
+</html>

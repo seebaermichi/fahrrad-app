@@ -1,0 +1,62 @@
+# Fahrrad-App – Projektbeschreibung
+
+## Ziel
+
+Eine Web-App (PWA), die beim Fahrradfahren auf dem Smartphone am Lenker läuft und live anzeigt:
+
+- aktuelle Geschwindigkeit (km/h)
+- gefahrene Distanz (km)
+- Fahrzeit und Durchschnittsgeschwindigkeit
+- die gefahrene Strecke als Track auf einer Karte (von wo nach wo)
+
+Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Es gibt noch keinen Code – dieses Dokument ist der Startpunkt.
+
+## Technische Entscheidungen (bereits geklärt)
+
+### Web-App statt native App
+
+Eine Web-App reicht für den Anwendungsfall aus. Die Browser-APIs liefern alles Nötige:
+
+- **Geolocation API** (`navigator.geolocation.watchPosition`) liefert laufend Position, Genauigkeit (`accuracy`), und meist direkt `speed` (m/s) und `heading` vom GPS. Voraussetzung: HTTPS und Standortfreigabe durch den Nutzer.
+- **Distanz** wird aus aufeinanderfolgenden Koordinaten per Haversine-Formel aufsummiert. Punkte mit schlechter Genauigkeit (z. B. `accuracy > 30 m`) sollten verworfen werden, sonst „springt“ die Distanz im Stand.
+- **Geschwindigkeit**: Wenn `speed` vom GPS `null` ist, aus Distanz/Zeit der letzten Punkte berechnen. Leicht glätten (gleitender Durchschnitt), damit die Anzeige nicht flackert.
+- **Screen Wake Lock API** (`navigator.wakeLock.request('screen')`), damit das Display während der Fahrt nicht ausgeht. Wake Lock geht beim Tab-Wechsel verloren und muss bei `visibilitychange` neu angefordert werden.
+- **Karte**: Leaflet + OpenStreetMap-Tiles. Eigene Position als Marker, gefahrener Track als Polyline, Karte folgt der Position („follow mode“, abschaltbar).
+- **Speichern**: Tracks lokal in IndexedDB (oder localStorage für den Anfang). Export als GPX-Datei, damit Fahrten in anderen Tools (Komoot, Strava, …) nutzbar sind.
+- **PWA**: `manifest.json` + Service Worker, damit die App auf den Homescreen gelegt werden kann, im Vollbild startet und die App-Shell offline verfügbar ist. Kartenkacheln benötigen weiterhin Internet (optional: Tile-Caching im Service Worker).
+
+### Bekannte Einschränkungen des Web-Ansatzes
+
+- Tracking läuft nur, solange der Tab im Vordergrund und der Bildschirm an ist. Bei Display aus oder App-Wechsel stoppt es (besonders strikt bei iOS Safari). Echtes Hintergrund-Tracking kann nur eine native App. Für „Handy am Lenker, Display an“ ist das kein Problem – deshalb der Wake Lock.
+- GPS-Daten im Browser sind etwas gröber/verzögerter als nativ.
+- Bluetooth-Sensoren (Puls, Trittfrequenz) wären nur per Web Bluetooth möglich (Chrome/Android, nicht iOS Safari) – vorerst nicht geplant.
+- Akkuverbrauch ist weniger fein steuerbar als nativ.
+
+## Ausbaustufen
+
+### Stufe 1 – Tacho & Track (MVP)
+
+- Einzelne `index.html` (oder kleines Vanilla-JS-Projekt ohne Build-Schritt), damit es schnell auf dem Handy testbar ist
+- Großer, gut lesbarer Tacho (Geschwindigkeit, Distanz, Zeit, Ø-Geschwindigkeit) – hoher Kontrast, große Schrift, Dark Mode für draußen
+- Start / Pause / Stopp
+- Leaflet-Karte mit Position und Track
+- Wake Lock
+- Track lokal speichern, Liste vergangener Fahrten, GPX-Export
+- PWA-Manifest + Service Worker
+
+### Stufe 2 – Navigation (später)
+
+Position und Track auf der Karte zeigen ist trivial. Echte Navigation braucht zusätzlich einen **Routing-Dienst**, der aus Start und Ziel eine Route berechnet, z. B.:
+
+- OpenRouteService (API-Key, kostenloses Kontingent, Fahrrad-Profile)
+- GraphHopper (API-Key, kostenloses Kontingent, Fahrrad-Profile)
+- OSRM (öffentlicher Demo-Server oder selbst gehostet)
+
+Die berechnete Route als Polyline auf der Leaflet-Karte zu zeichnen ist wieder einfach. Aufwändig sind erst: Abbiegehinweise in Echtzeit, Neuberechnung bei Abweichung von der Route, Sprachansagen. Für die Zieleingabe braucht man zusätzlich Geocoding (z. B. Nominatim).
+
+## Hinweise für die Entwicklung
+
+- Lokal testen auf dem Handy: Geolocation erfordert HTTPS (localhost ist ausgenommen). Für Tests im selben WLAN z. B. einen Dev-Server mit `--https` nutzen oder per `ngrok`/`cloudflared` tunneln, alternativ auf GitHub Pages/Netlify deployen.
+- Im Desktop-Browser lässt sich Geolocation in den DevTools (Sensors) simulieren; für echte Tests aber auf dem Handy fahren.
+- Bitte keine Frameworks mit schwerem Build-Setup für den MVP; Vanilla JS, HTML, CSS reichen. Leaflet per CDN einbinden.
+- Alle Texte in der App auf Deutsch.

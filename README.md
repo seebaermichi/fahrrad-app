@@ -1,0 +1,97 @@
+# Fahrrad
+
+Tacho und Track fürs Fahrrad, als Web-App für das iPhone am Lenker. Sie zeigt live Geschwindigkeit,
+Distanz, Fahrzeit und Ø-Tempo, dazu die gefahrene Strecke auf einer Karte. Fahrten werden auf
+dem Gerät gespeichert und lassen sich als GPX-Datei exportieren (Komoot, Strava, …).
+
+## Bedienung
+
+1. Seite in Safari öffnen → Teilen → **Zum Home-Bildschirm** → App von dort starten.
+2. Standort erlauben, am besten mit **„Genauer Standort“**. Oben links zeigt die GPS-Anzeige die
+   Genauigkeit an: grün ab ±15 m, orange bis ±30 m, schlechtere Punkte landen nicht im Track.
+3. **Start** tippen. Die App hält das Display an („Display an“ oben).
+4. **Pause** hält Fahrzeit und Distanz an, z. B. im Café. Nach **Weiter** beginnt ein neues
+   Teilstück, damit das Schieben während der Pause nicht als Strecke zählt.
+5. **Stopp** fragt nach: *Speichern*, *Verwerfen* oder *Weiterfahren*. Die Aufzeichnung läuft
+   während der Rückfrage weiter.
+6. Über das **Listen-Symbol** oben rechts geht es zu den gespeicherten Fahrten. Dort gibt es
+   Karte, Werte, **GPX exportieren** (öffnet das iOS-Teilen-Menü, z. B. „In Dateien sichern“)
+   und Löschen.
+
+Das Halbkreis-Symbol schaltet die Darstellung um: automatisch → hell → dunkel. In praller Sonne
+ist „hell“ meist besser lesbar.
+
+Wer die Karte verschiebt, schaltet das Nachführen ab; **Folgen** unten rechts schaltet es wieder ein.
+
+### Gut zu wissen
+
+- **Display an lassen.** Im Browser misst die App nur, solange sie im Vordergrund ist und das
+  Display an ist. Bei gesperrtem Display stoppt iOS das GPS. Nach dem Entsperren läuft es weiter,
+  die Lücke wird als gerade Linie gezählt.
+- **Wird die App unterwegs beendet** (iOS räumt Speicher auf, Akku leer), ist die Fahrt nicht
+  verloren. Sie wird alle 15 Sekunden zwischengespeichert und beim nächsten Öffnen als
+  pausierte Fahrt wiederhergestellt.
+- **Fahrzeit** zählt die Zeit ohne Pausen, Ø-Tempo = Distanz / Fahrzeit. Eine automatische
+  Pause gibt es bewusst nicht: Stehzeit an der Ampel gehört zur Fahrt und zählt mit. Später
+  ggf. als Einstellung.
+- Die Fahrten liegen nur auf diesem iPhone (IndexedDB). Wer die Website-Daten in Safari
+  löscht oder die App vom Home-Bildschirm entfernt, löscht sie mit. Wichtige Fahrten deshalb
+  als GPX sichern.
+- Die Karte braucht Internet (OpenStreetMap). Die App selbst startet auch offline.
+
+## Hosting
+
+Wie beim Wäsche-Tool: statische Dateien per FTP ins Doc-Root einer (Sub-)Domain, z. B.
+`fahrrad.deine-domain.de`. **HTTPS ist Pflicht**, sonst gibt Safari keinen Standort heraus.
+Es gibt keinen Build-Schritt, kein Backend und keine Geheimnisse.
+
+Hochgeladen wird **der Inhalt von `public/`**:
+
+```
+index.html  app.js  style.css
+sw.js                    Service Worker (App offline startbar)
+manifest.webmanifest
+icon-180.png  icon-192.png  icon-512.png
+.htaccess                Seite und Skripte nicht ungeprüft cachen
+```
+
+Die `.htaccess` nicht vergessen, viele FTP-Programme blenden Dateien mit Punkt am Anfang aus.
+Ohne sie zeigt Safari nach einem Update tagelang die alte Version. Die Pfade sind relativ,
+ein Unterordner statt Subdomain geht also auch.
+
+### Update veröffentlichen
+
+1. Versionsnummer an **zwei** Stellen gleich hochzählen: `APP_VERSION` oben in `public/app.js`
+   und `VERSION` oben in `public/sw.js`.
+2. Geänderte Dateien hochladen.
+
+Durch die neue `sw.js` installiert der Browser den neuen Service Worker. Anders als beim
+Wäsche-Tool lädt sich die offene App dabei **nicht** selbst neu, das würde eine laufende Fahrt
+unterbrechen. Die neue Version ist beim nächsten Start der App da. Die aktuelle Nummer steht
+unten in der Fahrtenliste.
+
+## Entwicklung
+
+```bash
+python3 -m http.server 8000 -d public   # dann http://localhost:8000
+```
+
+`localhost` gilt auch ohne HTTPS als sicher, Geolocation funktioniert dort. In Chrome lässt sich
+der Standort in den DevTools unter *Sensors* simulieren. Für echte Tests aufs Rad, über die
+gehostete HTTPS-Version.
+
+Icons neu erzeugen (Node, ohne Abhängigkeiten): `node scripts/make-icon.mjs`
+
+## Technik
+
+Vanilla JS, HTML und CSS ohne Build. [Leaflet](https://leafletjs.com) 1.9.4 kommt per CDN (mit
+Subresource Integrity) und wird vom Service Worker für den Offline-Start gecacht.
+Kartendaten © OpenStreetMap-Mitwirkende.
+
+- **Geschwindigkeit:** `coords.speed` vom GPS, sonst aus den letzten beiden Fixes berechnet;
+  gleitender Durchschnitt über 3 Werte.
+- **Distanz:** Haversine über die Track-Punkte. Verworfen werden Punkte mit Genauigkeit
+  schlechter als 30 m, Schritte unter 5 m, Positionsrauschen im Stand und Sprünge über 90 km/h.
+- **Speicher:** IndexedDB mit den Stores `rides` (Zusammenfassung), `tracks` (Punkte) und
+  `state` (laufende Fahrt).
+- **Wake Lock** wird bei Start/Weiter angefordert und nach jedem Zurückkehren in die App erneuert.
