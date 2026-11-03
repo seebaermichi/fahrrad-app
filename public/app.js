@@ -286,18 +286,30 @@ const APP_VERSION = '0.1.0'
 
   // --- Wake Lock ---------------------------------------------------------------------
 
-  async function requestWakeLock() {
-    if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return
-    try {
-      wakeLock = await navigator.wakeLock.request('screen')
-      wakeLock.addEventListener('release', () => {
-        wakeLock = null
+  // Die Anfrage selbst geht synchron raus (wichtig: iOS erlaubt sie nur direkt im Tipp). Eine
+  // zweite Anfrage, während die erste noch läuft, wartet nur mit – sonst könnte ihr Fehlschlag
+  // die erfolgreiche erste wieder überschreiben.
+  let wakeLockPending = null
+
+  function requestWakeLock() {
+    if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') {
+      return Promise.resolve()
+    }
+    wakeLockPending ??= navigator.wakeLock
+      .request('screen')
+      .then((lock) => {
+        wakeLock = lock
+        lock.addEventListener('release', () => {
+          if (wakeLock === lock) wakeLock = null
+          renderWake()
+        })
+      })
+      .catch(() => {})
+      .finally(() => {
+        wakeLockPending = null
         renderWake()
       })
-    } catch {
-      wakeLock = null
-    }
-    renderWake()
+    return wakeLockPending
   }
 
   async function releaseWakeLock() {
