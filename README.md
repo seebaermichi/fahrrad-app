@@ -44,6 +44,40 @@ Wer die Karte verschiebt, schaltet das Nachführen ab; **Folgen** unten rechts s
   als GPX sichern.
 - Die Karte braucht Internet (OpenStreetMap). Die App selbst startet auch offline.
 
+### Akku und Stromsparmodus
+
+Die App braucht spürbar Strom, aber nicht wegen der Web-Technik: Eine native Fahrrad-App mit
+Display an und Karte liegt in derselben Größenordnung. Die Zahlen sind Erfahrungswerte,
+nicht gemessen.
+
+| Verbraucher | Anteil | Bemerkung |
+|---|---|---|
+| Display | am größten | in der Sonne regelt iOS die Helligkeit hoch |
+| GPS (genauer Standort) | mittel | läuft dauerhaft mit höchster Genauigkeit |
+| Mobile Daten | gering bis mittel | Kartenkacheln werden unterwegs nachgeladen, bei schlechtem Netz mehr |
+| Rechenleistung | gering | die Karte wird etwa einmal pro Sekunde nachgeführt |
+
+- **Grobe Erwartung:** etwa 15–25 % Akku pro Stunde, in praller Sonne mit voller Helligkeit
+  mehr. Ein voller Akku reicht etwa 4–6 Stunden. Für lange Touren eine Powerbank mitnehmen.
+- **Wärme:** Wird das iPhone am Lenker in der Sonne heiß, besonders beim Laden, dimmt iOS das
+  Display und drosselt das Gerät. Möglichst nicht in praller Sonne laden.
+- **Sparen:** Dunkelmodus nutzen. Das iPhone 16 hat ein OLED-Display, auf dem Schwarz fast
+  keinen Strom braucht. Nur wenn er in der Sonne schlecht lesbar ist, auf hell wechseln.
+  Die Helligkeit nicht dauerhaft auf Maximum stellen, automatische Helligkeit reicht meist.
+
+**Stromsparmodus:**
+
+- iOS setzt die automatische Sperre dabei fest auf 30 Sekunden. Ob das Display-Anlassen der App
+  das im Stromsparmodus übersteuert, ist **noch nicht getestet**. Bleibt oben „Display an“
+  grün und geht das Display nicht aus, ist alles gut. Geht es doch aus, ist der
+  Stromsparmodus die wahrscheinliche Ursache.
+- Das GPS misst normal weiter.
+- Prozessor und Bildwiederholrate werden gedrosselt, die Karte scrollt etwas weniger flüssig.
+  Für die App ist das unkritisch.
+- Die Ersparnis ist moderat, weil der größte Verbraucher, das Display, ohnehin an bleiben muss.
+
+Den Akkustand kann die App nicht anzeigen, Safari gibt ihn Web-Apps nicht heraus.
+
 ## Hosting
 
 Wie beim Wäsche-Tool: statische Dateien per FTP ins Doc-Root einer (Sub-)Domain, z. B.
