@@ -9,7 +9,16 @@ Eine Web-App (PWA), die beim Fahrradfahren auf dem Smartphone am Lenker läuft u
 - Fahrzeit und Durchschnittsgeschwindigkeit
 - die gefahrene Strecke als Track auf einer Karte (von wo nach wo)
 
-Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Es gibt noch keinen Code – dieses Dokument ist der Startpunkt.
+Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Stufe 1 (MVP) ist umgesetzt und live unter https://fahrrad.michael-becker-berlin.de. Bedienung, Hosting und Technik stehen in der `README.md`. Gerät des Nutzers: iPhone 16.
+
+## Stand und getroffene Entscheidungen
+
+- **Code:** Alles Ausgelieferte liegt in `public/` (Vanilla JS, kein Build). Die Icons erzeugt `scripts/make-icon.mjs`.
+- **Hosting** wie beim Wäsche-Tool (`../waesche-tool`): all-inkl Shared Hosting, Inhalt von `public/` per FTP ins Verzeichnis `/fahrrad.michael-becker-berlin.de/`. Das DNS liegt nicht bei all-inkl, sondern bei Servivum (CNAME `fahrrad` → `w019f654.kasserver.com`). HTTPS kommt über Let's Encrypt im KAS. Der Nutzer lädt selbst hoch, Claude prüft danach per `curl`, ob die Dateien auf dem Server identisch sind.
+- **Release:** Versionsnummer in `public/app.js` (`APP_VERSION`) **und** `public/sw.js` (`VERSION`) gleich hochzählen. Commit-Stil: „Version X.Y.Z: …“.
+- **Start per Overlay:** Beim Öffnen erscheint „Bereit zur Fahrt?“, ein Tipp startet die Fahrt und den Wake Lock. iOS erlaubt den Wake Lock nur nach einer Berührung. Eine automatische Erkennung des Losfahrens per Tempo will der Nutzer ausdrücklich **nicht**.
+- **Keine Auto-Pause:** Stehzeit an der Ampel zählt bewusst zu Fahrzeit und Ø-Tempo. Höchstens später als abschaltbare Einstellung, Standard „aus“.
+- **Offene App wird bei Updates nicht neu geladen**, das würde eine laufende Fahrt unterbrechen. Darin unterscheidet sie sich vom Wäsche-Tool.
 
 ## Technische Entscheidungen (bereits geklärt)
 
@@ -43,6 +52,13 @@ Eine Web-App reicht für den Anwendungsfall aus. Die Browser-APIs liefern alles 
 - Wake Lock
 - Track lokal speichern, Liste vergangener Fahrten, GPX-Export
 - PWA-Manifest + Service Worker
+
+### Ideen für später (noch nicht beauftragt)
+
+- **Einstellungen:** Auto-Pause (Standard aus), ggf. weitere Schwellenwerte.
+- **Nur-Tacho-Ansicht:** Karte ausblenden, große Zahlen auf Schwarz. Das ist der wirksamste Hebel gegen Akku- und Datenverbrauch (siehe README → Akku und Stromsparmodus).
+- **Kartenkacheln zwischenspeichern** im Service Worker, dabei die OSM-Tile-Usage-Policy beachten.
+- **Noch zu testen:** Wake Lock im iOS-Stromsparmodus (automatische Sperre dort fest 30 s).
 
 ### Stufe 2 – Navigation (später)
 
