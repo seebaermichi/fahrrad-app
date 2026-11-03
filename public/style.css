@@ -611,3 +611,72 @@ button {
     height: 52px;
   }
 }
+
+/* --- Start-Overlay ------------------------------------------------------------ */
+
+.ready {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding: calc(24px + env(safe-area-inset-top)) 32px calc(24px + env(safe-area-inset-bottom));
+  border: 0;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  text-align: center;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+  animation: fade-in 0.2s ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.ready-icon {
+  width: 96px;
+  height: 96px;
+  margin-bottom: 4px;
+}
+
+.ready-title {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ready-text {
+  max-width: 300px;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.ready-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 20px;
+  width: min(100%, 320px);
+  height: 64px;
+  border-radius: var(--radius);
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.ready-skip {
+  margin-top: 4px;
+  color: var(--muted);
+  font-weight: 500;
+}

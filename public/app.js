@@ -1,7 +1,7 @@
 // Fahrrad-App – Tacho, Track und Fahrtenbuch. Vanilla JS ohne Build-Schritt.
 //
 // Bei jedem Release die Versionsnummer hier UND in sw.js hochzählen (siehe README).
-const APP_VERSION = '0.1.0'
+const APP_VERSION = '0.2.0'
 
 ;(() => {
   'use strict'
@@ -15,6 +15,7 @@ const APP_VERSION = '0.1.0'
   const STALE_AFTER = 8000 // ms ohne neuen Fix → Geschwindigkeit unbekannt
   const SAVE_EVERY = 15000 // ms – laufende Fahrt zwischenspeichern
   const SMOOTHING = 3 // Anzahl Werte im gleitenden Durchschnitt
+  const READY_AGAIN_AFTER = 5 * 60000 // ms im Hintergrund, nach denen das Start-Overlay wiederkommt
 
   // --- Hilfsfunktionen -------------------------------------------------------
 
@@ -116,6 +117,7 @@ const APP_VERSION = '0.1.0'
   let follow = true
   let wakeLock = null
   let lastSave = 0
+  let hiddenSince = 0
 
   function movingMs() {
     if (!ride) return 0
@@ -321,11 +323,19 @@ const APP_VERSION = '0.1.0'
     renderWake()
   }
 
-  document.addEventListener('visibilitychange', () => {
+  document.addEventListener('visibilitychange', async () => {
     if (document.visibilityState === 'visible') {
-      if (status !== 'idle') requestWakeLock()
-    } else if (status !== 'idle') {
-      saveCurrent()
+      if (status === 'idle') {
+        // Länger weg gewesen (z. B. App am nächsten Tag wieder geöffnet): wieder direkt starten lassen.
+        if (Date.now() - hiddenSince > READY_AGAIN_AFTER) showReady()
+        return
+      }
+      await requestWakeLock()
+      // iOS gibt die Sperre ohne Berührung evtl. nicht wieder her – dann einmal antippen lassen.
+      if (!wakeLock && 'wakeLock' in navigator) showReady()
+    } else {
+      hiddenSince = Date.now()
+      if (status !== 'idle') saveCurrent()
     }
   })
   window.addEventListener('pagehide', () => {
@@ -818,12 +828,68 @@ ${segs}
     toastTimer = setTimeout(() => el.classList.remove('show'), 2600)
   }
 
+  // --- Start-Overlay -------------------------------------------------------------------
+  //
+  // Das Display anlassen (Wake Lock) erlaubt iOS nur nach einer Berührung. Deshalb erscheint
+  // beim Öffnen ein Overlay: Ein Tipp startet die Fahrt und hält das Display an – ohne
+  // zusätzlich „Start“ suchen zu müssen. Läuft schon eine Fahrt (wiederhergestellt oder nach
+  // der Rückkehr in die App), holt der Tipp nur das Display-Anlassen zurück.
+
+  const READY_TEXTS = {
+    idle: [
+      'Bereit zur Fahrt?',
+      'Ein Tipp startet die Aufzeichnung. Das Display bleibt während der Fahrt an.',
+      'Fahrt starten',
+    ],
+    recording: ['Aufzeichnung läuft', 'Einmal tippen, damit das Display anbleibt.', 'Display anlassen'],
+    paused: [
+      'Fahrt pausiert',
+      'Einmal tippen, damit das Display anbleibt. Mit „Weiter“ geht die Fahrt weiter.',
+      'Display anlassen',
+    ],
+  }
+
+  function showReady() {
+    if (!$('dialog').open) {
+      const [title, text, cta] = READY_TEXTS[status]
+      $('ready-title').textContent = title
+      $('ready-text').textContent = text
+      $('ready-cta').textContent = cta
+      $('ready-skip').hidden = status !== 'idle'
+      $('ready').hidden = false
+    }
+  }
+
+  $('ready').addEventListener('click', () => {
+    $('ready').hidden = true
+    requestWakeLock() // muss direkt im Tipp passieren, sonst lehnt iOS ab
+    if (status === 'idle') start()
+    render()
+  })
+
+  $('ready-skip').addEventListener('click', (event) => {
+    event.stopPropagation()
+    $('ready').hidden = true
+  })
+
+  async function initReady() {
+    await restoring
+    if (status === 'idle') {
+      showReady()
+      return
+    }
+    // Wiederhergestellte Fahrt: Overlay nur, wenn das Display-Anlassen ohne Tipp nicht klappt.
+    await requestWakeLock()
+    if (!wakeLock && 'wakeLock' in navigator) showReady()
+  }
+
   // --- Start ----------------------------------------------------------------------------
 
   syncThemeColor()
   render()
   const restoring = restoreCurrent()
   startGeolocation()
+  initReady()
 
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch((err) => console.error(err))

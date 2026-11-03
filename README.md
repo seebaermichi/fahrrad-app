@@ -9,7 +9,12 @@ dem Gerät gespeichert und lassen sich als GPX-Datei exportieren (Komoot, Strava
 1. Seite in Safari öffnen → Teilen → **Zum Home-Bildschirm** → App von dort starten.
 2. Standort erlauben, am besten mit **„Genauer Standort“**. Oben links zeigt die GPS-Anzeige die
    Genauigkeit an: grün ab ±15 m, orange bis ±30 m, schlechtere Punkte landen nicht im Track.
-3. **Start** tippen. Die App hält das Display an („Display an“ oben).
+3. Beim Öffnen erscheint **„Bereit zur Fahrt?“**. Ein Tipp darauf startet die Aufzeichnung
+   und hält das Display an („Display an“ oben). Wer nur alte Fahrten ansehen will, tippt
+   „Nicht jetzt“ und startet später über **Start**. Der Tipp ist nötig, weil iOS das
+   Display-Anlassen nur nach einer Berührung erlaubt. Nach mehr als 5 Minuten im Hintergrund
+   erscheint das Overlay wieder. Kommt man mit laufender Fahrt in die App zurück und iOS hat
+   das Display-Anlassen beendet, holt ein Tipp aufs Overlay es zurück.
 4. **Pause** hält Fahrzeit und Distanz an, z. B. im Café. Nach **Weiter** beginnt ein neues
    Teilstück, damit das Schieben während der Pause nicht als Strecke zählt.
 5. **Stopp** fragt nach: *Speichern*, *Verwerfen* oder *Weiterfahren*. Die Aufzeichnung läuft
