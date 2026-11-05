@@ -17,9 +17,17 @@ dem Gerät gespeichert und lassen sich als GPX-Datei exportieren (Komoot, Strava
    das Display-Anlassen beendet, holt ein Tipp aufs Overlay es zurück.
 4. **Pause** hält Fahrzeit und Distanz an, z. B. im Café. Nach **Weiter** beginnt ein neues
    Teilstück, damit das Schieben während der Pause nicht als Strecke zählt.
-5. **Stopp** fragt nach: *Speichern*, *Verwerfen* oder *Weiterfahren*. Die Aufzeichnung läuft
+5. **Tasche** (nur während der Aufzeichnung) schaltet in den **Taschen-Modus**: Der Bildschirm
+   wird schwarz, nur Distanz und Fahrzeit stehen gedämpft in der Mitte. Die Aufzeichnung läuft
+   weiter, die Karte wird erst danach wieder nachgezeichnet. Berührungen durch den Stoff
+   bewirken nichts. Zum Entsperren **3 Sekunden auf das Schloss drücken**, der Ring füllt sich
+   dabei. Das Display bleibt an, denn bei gesperrtem Display stoppt iOS das GPS (siehe unten).
+   Damit ein Wischen in der Tasche die App nicht verlässt, hilft **Geführter Zugriff**
+   (Einstellungen → Bedienungshilfen → Geführter Zugriff, dann in der App dreimal die
+   Seitentaste drücken; in den Optionen „Automatische Sperre“ auf „Nie“).
+6. **Stopp** fragt nach: *Speichern*, *Verwerfen* oder *Weiterfahren*. Die Aufzeichnung läuft
    während der Rückfrage weiter.
-6. Über das **Listen-Symbol** oben rechts geht es ins **Fahrtenbuch** mit drei Reitern:
+7. Über das **Listen-Symbol** oben rechts geht es ins **Fahrtenbuch** mit drei Reitern:
    - **Fahrten:** alle Fahrten. Ein Tipp zeigt Karte, Werte (auch Höhenmeter), **GPX
      exportieren** (öffnet das iOS-Teilen-Menü, z. B. „In Dateien sichern“) und Löschen.
    - **Statistik:** Kilometer dieser Woche, dieses Monats, dieses Jahres und gesamt, darunter
@@ -41,7 +49,9 @@ Wer die Karte verschiebt, schaltet das Nachführen ab; **Folgen** unten rechts s
 
 - **Display an lassen.** Im Browser misst die App nur, solange sie im Vordergrund ist und das
   Display an ist. Bei gesperrtem Display stoppt iOS das GPS. Nach dem Entsperren läuft es weiter,
-  die Lücke wird als gerade Linie gezählt.
+  für die Lücke wird die Luftlinie gezählt. Lücken ab 15 Sekunden und 50 m (auch Tunnel) zeigt
+  die Karte gestrichelt, die Fahrt im Fahrtenbuch nennt Dauer und geschätzte Strecke. Fürs
+  Handy in der Tasche deshalb den Taschen-Modus nehmen statt das Display zu sperren.
 - **Wird die App unterwegs beendet** (iOS räumt Speicher auf, Akku leer), ist die Fahrt nicht
   verloren. Sie wird alle 15 Sekunden zwischengespeichert und beim nächsten Öffnen als
   pausierte Fahrt wiederhergestellt.
@@ -73,6 +83,9 @@ nicht gemessen.
 - **Sparen:** Dunkelmodus nutzen. Das iPhone 16 hat ein OLED-Display, auf dem Schwarz fast
   keinen Strom braucht. Nur wenn er in der Sonne schlecht lesbar ist, auf hell wechseln.
   Die Helligkeit nicht dauerhaft auf Maximum stellen, automatische Helligkeit reicht meist.
+- **Taschen-Modus:** schwarzer Bildschirm, keine Kartenarbeit. Auf OLED-Displays (iPhone 12 und
+  neuer, 11 Pro, X/XS) braucht dann fast nur noch das GPS Strom. Auf LCD-Displays (iPhone 11,
+  XR, SE) leuchtet die Hintergrundbeleuchtung trotzdem, die Ersparnis ist kleiner.
 
 **Stromsparmodus:**
 

@@ -847,3 +847,115 @@ button {
   color: var(--muted);
   font-weight: 500;
 }
+
+/* --- Taschen-Modus -------------------------------------------------------------- */
+/* Bewusst fest dunkel und gedämpft, unabhängig von der Darstellung: Schwarz kostet auf OLED
+   fast keinen Strom, und in der Tasche soll nichts hell leuchten. Liegt unter dem Start-Overlay,
+   damit „Display anlassen“ nach der Rückkehr in die App erreichbar bleibt. */
+
+body.pocket-on .app {
+  visibility: hidden; /* nichts darunter zeichnen */
+}
+
+.pocket {
+  position: fixed;
+  inset: 0;
+  z-index: 1400;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  background: #000;
+  color: #6b6b73;
+  text-align: center;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pocket-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 17px;
+}
+
+.pocket-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pocket .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1f7a3f;
+}
+
+.pocket[data-level='warn'] .dot {
+  background: #8a5a10;
+}
+
+.pocket[data-level='bad'] .dot {
+  background: #8a2a22;
+}
+
+.pocket-stats {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #8e8e96;
+}
+
+.pocket-unlock {
+  width: 132px;
+  height: 132px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #8e8e96;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pocket-unlock svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pocket-ring-bg,
+.pocket-ring {
+  fill: none;
+  stroke-width: 4;
+}
+
+.pocket-ring-bg {
+  stroke: #26262b;
+}
+
+/* Umfang 2π·46 ≈ 289: Der Ring füllt sich in der Haltezeit (--hold, aus app.js). */
+.pocket-ring {
+  stroke: #5b93ff;
+  stroke-linecap: round;
+  stroke-dasharray: 289.1;
+  stroke-dashoffset: 289.1;
+  transition: stroke-dashoffset 0.2s;
+}
+
+.pocket-unlock.holding .pocket-ring {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--hold, 3s) linear;
+}
+
+.pocket-hint {
+  max-width: 260px;
+  font-size: 15px;
+  line-height: 1.4;
+}

@@ -1,7 +1,7 @@
 // Fahrrad-App – Tacho, Track und Fahrtenbuch. Vanilla JS ohne Build-Schritt.
 //
 // Bei jedem Release die Versionsnummer hier UND in sw.js hochzählen (siehe README).
-const APP_VERSION = '0.3.1'
+const APP_VERSION = '0.4.0'
 
 ;(() => {
   'use strict'
@@ -24,6 +24,9 @@ const APP_VERSION = '0.3.1'
   const LOOP_TOLERANCE = 0.15 // Rundfahrten: Distanz darf höchstens 15 % abweichen
   const MIN_TOUR_DISTANCE = 500 // m – kürzere Fahrten (versehentlich gestartet) bilden keine Tour
   const READY_AGAIN_AFTER = 5 * 60000 // ms im Hintergrund, nach denen das Start-Overlay wiederkommt
+  const GAP_AFTER = 15000 // ms ohne brauchbaren Fix (Display gesperrt, Tunnel) → Lücke im Track
+  const GAP_MIN_DISTANCE = 50 // m – kürzere Lücken fallen auf der Karte nicht auf
+  const POCKET_HOLD = 3000 // ms gedrückt halten, um den Taschen-Modus zu verlassen
 
   // --- Hilfsfunktionen -------------------------------------------------------
 
@@ -117,16 +120,37 @@ const APP_VERSION = '0.3.1'
     return total == null ? null : Math.round(total)
   }
 
-  /** Start, Ziel und Höhenmeter für die Zusammenfassung einer Fahrt. */
+  // Ein Trackpunkt ist [lat, lon, t, ele|null] oder [lat, lon, t, ele|null, 1]. Die 1 heißt: Vor
+  // diesem Punkt fehlte das GPS (Display gesperrt, Tunnel). Die Strecke dorthin ist nur als
+  // Luftlinie gezählt und wird gestrichelt gezeichnet.
+  const isGapPoint = (p) => p[4] === 1
+
+  /** Start, Ziel, Höhenmeter und Lücken ohne GPS für die Zusammenfassung einer Fahrt. */
   function trackFacts(segments) {
     const filled = segments.filter((s) => s.length)
     const first = filled[0]?.[0]
     const last = filled.at(-1)?.at(-1)
+    let gapMs = 0
+    let gapDistance = 0
+    for (const s of filled) {
+      for (let i = 1; i < s.length; i++) {
+        if (!isGapPoint(s[i])) continue
+        gapMs += s[i][2] - s[i - 1][2]
+        gapDistance += dist(s[i - 1], s[i])
+      }
+    }
     return {
       from: first ? [first[0], first[1]] : null,
       to: last ? [last[0], last[1]] : null,
       ascent: ascentOf(filled),
+      gapMs,
+      gapDistance,
     }
+  }
+
+  /** Kurze Dauer für Lücken, z. B. „40 s“ oder „12 min“. */
+  function formatGap(ms) {
+    return ms < 60000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60000)} min`
   }
 
   // --- Speicher (IndexedDB) ----------------------------------------------------
@@ -194,6 +218,8 @@ const APP_VERSION = '0.3.1'
   let wakeLock = null
   let lastSave = 0
   let hiddenSince = 0
+  let lastGoodT = null // Zeit des letzten ausreichend genauen Fixes während der Aufzeichnung
+  let pocket = false // Taschen-Modus: schwarzer Bildschirm, Karte wird nicht nachgeführt
 
   function movingMs() {
     if (!ride) return 0
@@ -222,6 +248,7 @@ const APP_VERSION = '0.3.1'
 
   const trackLayer = L.layerGroup().addTo(map)
   let trackLines = []
+  let liveLine = null // die Linie, an die neue Punkte angehängt werden
   const accuracyCircle = L.circle([0, 0], {
     radius: 0,
     stroke: false,
@@ -243,11 +270,43 @@ const APP_VERSION = '0.3.1'
     for (const line of trackLines) line.setStyle({ color })
   }
 
-  function newTrackLine(points = []) {
-    const line = L.polyline(
-      points.map((p) => [p[0], p[1]]),
-      { color: accentColor(), weight: 5, opacity: 0.9, lineJoin: 'round' },
-    ).addTo(trackLayer)
+  const latLng = (p) => [p[0], p[1]]
+  const GAP_STYLE = { dashArray: '1 10', weight: 4, opacity: 0.8 }
+
+  function liveStyle(gap) {
+    const style = { color: accentColor(), weight: 5, opacity: 0.9, lineJoin: 'round' }
+    return gap ? { ...style, ...GAP_STYLE } : style
+  }
+
+  /**
+   * Track auf eine Karte zeichnen: durchgehende Stücke als Linie, Lücken ohne GPS gestrichelt.
+   * Gibt alle Linien zurück und die letzte durchgehende (zum Weiterzeichnen).
+   */
+  function drawTrack(target, segments, style) {
+    const lines = []
+    let last = null
+    for (const segment of segments) {
+      let run = []
+      const flush = () => {
+        if (!run.length) return
+        last = L.polyline(run.map(latLng), style).addTo(target)
+        lines.push(last)
+      }
+      segment.forEach((p, i) => {
+        if (i > 0 && isGapPoint(p)) {
+          flush()
+          run = []
+          lines.push(L.polyline([latLng(segment[i - 1]), latLng(p)], { ...style, ...GAP_STYLE }).addTo(target))
+        }
+        run.push(p)
+      })
+      flush()
+    }
+    return { lines, last }
+  }
+
+  function addLiveLine(points, gap = false) {
+    const line = L.polyline(points, liveStyle(gap)).addTo(trackLayer)
     trackLines.push(line)
     return line
   }
@@ -255,8 +314,11 @@ const APP_VERSION = '0.3.1'
   function drawWholeTrack() {
     trackLayer.clearLayers()
     trackLines = []
+    liveLine = null
     if (!ride) return
-    for (const segment of ride.segments) newTrackLine(segment)
+    const { lines, last } = drawTrack(trackLayer, ride.segments, liveStyle())
+    trackLines = lines
+    if (currentSegment().length) liveLine = last
   }
 
   function setFollow(on) {
@@ -320,9 +382,14 @@ const APP_VERSION = '0.3.1'
 
   function addToTrack(fix) {
     if (fix.acc > MAX_ACCURACY) return
+    // Lücken an den Fixes messen, nicht an den Trackpunkten: Im Stand kommen weiter Fixes, sie
+    // landen nur nicht im Track. Bei gesperrtem Display kommt gar nichts.
+    const sinceGood = lastGoodT == null ? 0 : fix.t - lastGoodT
+    lastGoodT = fix.t
     const point = [round(fix.lat, 6), round(fix.lon, 6), fix.t, fix.ele == null ? null : round(fix.ele, 1)]
     const segment = currentSegment()
     const last = segment[segment.length - 1]
+    let gap = false
 
     if (last) {
       const d = haversine(last[0], last[1], point[0], point[1])
@@ -333,11 +400,21 @@ const APP_VERSION = '0.3.1'
       // Unplausibel schneller Sprung (nach längerer Lücke, z. B. Display aus, aber zulassen).
       if (dt > 0 && dt < 60 && d / dt > MAX_SPEED) return
       ride.distance += d
+      if (sinceGood > GAP_AFTER && d >= GAP_MIN_DISTANCE) {
+        gap = true
+        point.push(1)
+        toast(`${formatGap(sinceGood)} ohne GPS – Strecke als Luftlinie geschätzt`)
+      }
     }
 
     segment.push(point)
-    const line = trackLines[trackLines.length - 1] ?? newTrackLine()
-    line.addLatLng([point[0], point[1]])
+    if (pocket) return // Karte wird beim Verlassen des Taschen-Modus komplett neu gezeichnet
+    if (gap) {
+      addLiveLine([latLng(last), latLng(point)], true)
+      liveLine = null
+    }
+    liveLine ??= addLiveLine([])
+    liveLine.addLatLng(latLng(point))
   }
 
   function onPosition(pos) {
@@ -354,21 +431,27 @@ const APP_VERSION = '0.3.1'
 
     updateSpeed(fix)
     if (status === 'recording') addToTrack(fix)
-    const isFirst = !lastFix
     lastFix = fix
 
+    if (status === 'recording' && Date.now() - lastSave > SAVE_EVERY) saveCurrent()
+    if (pocket) {
+      renderPocket()
+      return
+    }
+    showPosition(fix)
+    render()
+  }
+
+  function showPosition(fix) {
     const latlng = [fix.lat, fix.lon]
+    const isFirst = !map.hasLayer(positionMarker)
     positionMarker.setLatLng(latlng)
     accuracyCircle.setLatLng(latlng).setRadius(fix.acc)
-    if (!map.hasLayer(positionMarker)) {
+    if (isFirst) {
       accuracyCircle.addTo(map)
       positionMarker.addTo(map)
-    }
-    if (isFirst) map.setView(latlng, 16)
-    else if (follow) map.panTo(latlng, { animate: true, duration: 0.5 })
-
-    if (status === 'recording' && Date.now() - lastSave > SAVE_EVERY) saveCurrent()
-    render()
+      map.setView(latlng, 16)
+    } else if (follow) map.panTo(latlng, { animate: true, duration: 0.5 })
   }
 
   function onPositionError(err) {
@@ -438,6 +521,7 @@ const APP_VERSION = '0.3.1'
       if (!wakeLock && 'wakeLock' in navigator) showReady()
     } else {
       hiddenSince = Date.now()
+      cancelHold()
       if (status !== 'idle') saveCurrent()
     }
   })
@@ -478,6 +562,7 @@ const APP_VERSION = '0.3.1'
     drawWholeTrack()
     status = 'recording'
     resumedAt = Date.now()
+    lastGoodT = null
     const fix = freshFix()
     if (fix) addToTrack(fix)
     setFollow(true)
@@ -499,10 +584,11 @@ const APP_VERSION = '0.3.1'
     // Neues Teilstück: Was während der Pause passiert (Rad schieben, Café), zählt nicht.
     if (currentSegment().length > 0) {
       ride.segments.push([])
-      newTrackLine()
+      liveLine = null
     }
     status = 'recording'
     resumedAt = Date.now()
+    lastGoodT = null
     speedHistory = []
     const fix = freshFix()
     if (fix) addToTrack(fix)
@@ -665,6 +751,7 @@ const APP_VERSION = '0.3.1'
     $('btn-pause').hidden = status !== 'recording'
     $('btn-resume').hidden = status !== 'paused'
     $('btn-stop').hidden = status === 'idle'
+    $('btn-pocket').hidden = status !== 'recording'
     $('badge').hidden = status !== 'paused'
   }
 
@@ -677,6 +764,10 @@ const APP_VERSION = '0.3.1'
   }
 
   setInterval(() => {
+    if (pocket) {
+      renderPocket()
+      return
+    }
     renderGps()
     renderSpeed()
     renderStats()
@@ -701,7 +792,7 @@ const APP_VERSION = '0.3.1'
   }
 
   function syncThemeColor() {
-    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
+    const bg = pocket ? '#000000' : getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
     document.querySelector('meta[name="theme-color"]').setAttribute('content', bg)
     styleMapLayers()
   }
@@ -1203,10 +1294,8 @@ const APP_VERSION = '0.3.1'
       tourMap.attributionControl.setPrefix(false)
       const bounds = L.latLngBounds([])
       for (const track of tracks) {
-        const segments = (track ?? []).map((s) => s.map((p) => [p[0], p[1]])).filter((s) => s.length)
-        if (!segments.length) continue
-        const line = L.polyline(segments, { color: accentColor(), weight: 4, opacity: 0.55 }).addTo(tourMap)
-        bounds.extend(line.getBounds())
+        const { lines } = drawTrack(tourMap, track ?? [], { color: accentColor(), weight: 4, opacity: 0.55 })
+        for (const line of lines) bounds.extend(line.getBounds())
       }
       addEndpoints(tourMap, g.anchor.from, g.anchor.to)
       if (bounds.isValid()) tourMap.fitBounds(bounds, { padding: [24, 24] })
@@ -1277,6 +1366,13 @@ const APP_VERSION = '0.3.1'
       div.append(dt, dd)
       dl.append(div)
     }
+    const gapNote = $('detail-gap')
+    gapNote.hidden = !(r.gapMs > 0)
+    if (r.gapMs > 0) {
+      gapNote.textContent =
+        `${formatGap(r.gapMs)} ohne GPS, z. B. weil das Display gesperrt war (gestrichelt). ` +
+        `Dafür ist die Luftlinie gezählt (${formatKm(r.gapDistance)} km), die echte Strecke war länger.`
+    }
 
     openSheet('detail')
 
@@ -1286,11 +1382,11 @@ const APP_VERSION = '0.3.1'
       detailMap = L.map('detail-map', { zoomControl: false })
       L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(detailMap)
       detailMap.attributionControl.setPrefix(false)
-      const segments = detailTrack.map((s) => s.map((p) => [p[0], p[1]])).filter((s) => s.length)
+      const segments = detailTrack.filter((s) => s.length)
       if (segments.length) {
-        const line = L.polyline(segments, { color: accentColor(), weight: 5, opacity: 0.9 }).addTo(detailMap)
-        addEndpoints(detailMap, segments[0][0], segments.at(-1).at(-1))
-        detailMap.fitBounds(line.getBounds(), { padding: [24, 24] })
+        const { lines } = drawTrack(detailMap, segments, { color: accentColor(), weight: 5, opacity: 0.9 })
+        addEndpoints(detailMap, latLng(segments[0][0]), latLng(segments.at(-1).at(-1)))
+        detailMap.fitBounds(L.featureGroup(lines).getBounds(), { padding: [24, 24] })
       } else {
         detailMap.setView([51.1657, 10.4515], 6)
       }
@@ -1423,6 +1519,81 @@ ${segs}
     el.classList.add('show')
     clearTimeout(toastTimer)
     toastTimer = setTimeout(() => el.classList.remove('show'), 2600)
+  }
+
+  // --- Taschen-Modus -------------------------------------------------------------------
+  //
+  // Bei gesperrtem Display stoppt iOS das GPS. Für die Fahrt mit dem Handy in der Tasche bleibt
+  // das Display deshalb an, zeigt aber nur Schwarz (OLED: fast kein Strom). Die Karte wird nicht
+  // nachgeführt. Berührungen durch den Stoff bewirken nichts: Entsperren nur durch langes
+  // Halten auf dem Schloss.
+
+  let holdTimer = null
+  const unlockBtn = $('pocket-unlock')
+  unlockBtn.style.setProperty('--hold', `${POCKET_HOLD}ms`)
+
+  function enterPocket() {
+    if (status !== 'recording') return
+    requestWakeLock() // direkt im Tipp, falls iOS das Display-Anlassen zwischendurch beendet hat
+    pocket = true
+    document.body.classList.add('pocket-on')
+    $('pocket').hidden = false
+    syncThemeColor()
+    renderPocket()
+  }
+
+  function leavePocket() {
+    pocket = false
+    document.body.classList.remove('pocket-on')
+    $('pocket').hidden = true
+    syncThemeColor()
+    drawWholeTrack()
+    if (lastFix) showPosition(lastFix)
+    render()
+  }
+
+  function renderPocket() {
+    const fix = freshFix()
+    const info = $('pocket')
+    if (status === 'paused') {
+      info.dataset.level = 'warn'
+      $('pocket-live').textContent = 'Pausiert'
+    } else if (!fix || fix.acc > MAX_ACCURACY) {
+      info.dataset.level = 'bad'
+      $('pocket-live').textContent = 'Kein GPS-Signal'
+    } else {
+      info.dataset.level = 'good'
+      $('pocket-live').textContent = 'Aufzeichnung läuft'
+    }
+    $('pocket-stats').textContent = `${formatKm(ride?.distance ?? 0)} km · ${formatDuration(movingMs())}`
+  }
+
+  function startHold(event) {
+    event.preventDefault()
+    if (holdTimer) return
+    unlockBtn.classList.add('holding')
+    $('pocket-hint').textContent = 'Weiter halten …'
+    holdTimer = setTimeout(() => {
+      cancelHold()
+      leavePocket()
+    }, POCKET_HOLD)
+  }
+
+  function cancelHold() {
+    clearTimeout(holdTimer)
+    holdTimer = null
+    unlockBtn.classList.remove('holding')
+    $('pocket-hint').textContent = 'Zum Entsperren 3 Sekunden auf das Schloss drücken'
+  }
+
+  $('btn-pocket').addEventListener('click', enterPocket)
+  unlockBtn.addEventListener('pointerdown', startHold)
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    unlockBtn.addEventListener(type, cancelHold)
+  }
+  // Alles andere schlucken: kein Scrollen, Zoomen, Lupe oder Kontextmenü durch den Stoff.
+  for (const type of ['touchstart', 'touchmove', 'contextmenu']) {
+    $('pocket').addEventListener(type, (event) => event.preventDefault(), { passive: false })
   }
 
   // --- Start-Overlay -------------------------------------------------------------------

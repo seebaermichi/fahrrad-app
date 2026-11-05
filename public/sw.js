@@ -5,7 +5,7 @@
 // ändert sich diese Datei, der Browser installiert den neuen Service Worker und räumt den
 // alten Cache ab. Anders als beim Wäsche-Tool wird die offene App dabei NICHT neu geladen –
 // das würde eine laufende Fahrt unterbrechen. Die neue Version kommt beim nächsten Öffnen.
-const VERSION = '0.3.1'
+const VERSION = '0.4.0'
 const CACHE = `fahrrad-${VERSION}`
 
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png']
