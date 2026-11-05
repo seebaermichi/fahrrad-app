@@ -18,6 +18,7 @@ Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Stufe 1 (
 - **Release:** Versionsnummer in `public/app.js` (`APP_VERSION`) **und** `public/sw.js` (`VERSION`) gleich hochzählen. Commit-Stil: „Version X.Y.Z: …“.
 - **Start per Overlay:** Beim Öffnen erscheint „Bereit zur Fahrt?“, ein Tipp startet die Fahrt und den Wake Lock. iOS erlaubt den Wake Lock nur nach einer Berührung. Eine automatische Erkennung des Losfahrens per Tempo will der Nutzer ausdrücklich **nicht**.
 - **Keine Auto-Pause:** Stehzeit an der Ampel zählt bewusst zu Fahrzeit und Ø-Tempo. Höchstens später als abschaltbare Einstellung, Standard „aus“.
+- **Fahrtenbuch (0.3.0):** Reiter Fahrten / Statistik (Tag, Woche, Monat) / Touren. Höhenmeter aus GPS-Höhe, geglättet. Touren = gleicher Start und gleiches Ziel je ≤ 100 m (50 m verworfen, weil das GPS beim Start oft 20–30 m danebenliegt). Anderer Weg zwischen A und B ist ausdrücklich gewollt (Vergleich, welcher Weg schneller war). Touren lassen sich benennen.
 - **Offene App wird bei Updates nicht neu geladen**, das würde eine laufende Fahrt unterbrechen. Darin unterscheidet sie sich vom Wäsche-Tool.
 
 ## Technische Entscheidungen (bereits geklärt)
