@@ -19,9 +19,18 @@ dem Gerät gespeichert und lassen sich als GPX-Datei exportieren (Komoot, Strava
    Teilstück, damit das Schieben während der Pause nicht als Strecke zählt.
 5. **Stopp** fragt nach: *Speichern*, *Verwerfen* oder *Weiterfahren*. Die Aufzeichnung läuft
    während der Rückfrage weiter.
-6. Über das **Listen-Symbol** oben rechts geht es zu den gespeicherten Fahrten. Dort gibt es
-   Karte, Werte, **GPX exportieren** (öffnet das iOS-Teilen-Menü, z. B. „In Dateien sichern“)
-   und Löschen.
+6. Über das **Listen-Symbol** oben rechts geht es ins **Fahrtenbuch** mit drei Reitern:
+   - **Fahrten:** alle Fahrten. Ein Tipp zeigt Karte, Werte (auch Höhenmeter), **GPX
+     exportieren** (öffnet das iOS-Teilen-Menü, z. B. „In Dateien sichern“) und Löschen.
+   - **Statistik:** Kilometer dieser Woche, dieses Monats, dieses Jahres und gesamt, darunter
+     je Tag, Woche (ab Montag) oder Monat mit Balken, Anzahl Fahrten, Fahrzeit und Höhenmetern.
+     Eine Fahrt über Mitternacht zählt zum Starttag.
+   - **Touren:** Fahrten mit gleichem Start und gleichem Ziel (je bis 100 m Abstand) sind eine
+     Tour, auch wenn der Weg dazwischen anders war. Hin- und Rückweg sind zwei Touren. Bei
+     Rundfahrten (Start = Ziel) muss zusätzlich die Länge auf 15 % passen. Eine Tour zeigt alle
+     Wege auf einer Karte und vergleicht die Fahrten (Bestzeit, Abstand dazu, schnellste und
+     kürzeste). **Benennen** gibt ihr einen Namen wie „Arbeit“. Spätere Fahrten mit demselben
+     Start und Ziel landen automatisch darin.
 
 Das Halbkreis-Symbol schaltet die Darstellung um: automatisch → hell → dunkel. In praller Sonne
 ist „hell“ meist besser lesbar.
@@ -127,10 +136,18 @@ Vanilla JS, HTML und CSS ohne Build. [Leaflet](https://leafletjs.com) 1.9.4 komm
 Subresource Integrity) und wird vom Service Worker für den Offline-Start gecacht.
 Kartendaten © OpenStreetMap-Mitwirkende.
 
-- **Geschwindigkeit:** `coords.speed` vom GPS, sonst aus den letzten beiden Fixes berechnet;
-  gleitender Durchschnitt über 3 Werte.
+- **Geschwindigkeit:** `coords.speed` vom GPS, sonst aus den letzten beiden Fixes berechnet.
+  Nur aus Fixes mit Genauigkeit bis 25 m. Werte, die eine Beschleunigung über 3 m/s² bedeuten
+  würden, gelten als GPS-Sprung und werden verworfen (sonst zeigte die App direkt nach dem
+  Öffnen im Stand mal 37 km/h). Geglättet per Median über 5 Werte. **Max. Tempo** zählt nur,
+  wenn es mindestens 3 Sekunden anlag.
+- **Höhenmeter:** aus der GPS-Höhe der Trackpunkte. Gleitendes Mittel über 5 Punkte, dann
+  zählen nur Anstiege ab 5 m über dem letzten Bezugspunkt. Grob wie bei einfachen
+  Fahrrad-Apps; Komoot und Strava rechnen mit Geländemodellen genauer.
 - **Distanz:** Haversine über die Track-Punkte. Verworfen werden Punkte mit Genauigkeit
   schlechter als 30 m, Schritte unter 5 m, Positionsrauschen im Stand und Sprünge über 90 km/h.
-- **Speicher:** IndexedDB mit den Stores `rides` (Zusammenfassung), `tracks` (Punkte) und
-  `state` (laufende Fahrt).
+- **Speicher:** IndexedDB (Version 2) mit den Stores `rides` (Zusammenfassung mit Start, Ziel,
+  Höhenmetern), `tracks` (Punkte), `state` (laufende Fahrt) und `tours` (benannte Touren).
+  Fahrten von vor Version 0.3.0 bekommen Start, Ziel und Höhenmeter beim ersten Öffnen des
+  Fahrtenbuchs aus ihrem Track nachgetragen.
 - **Wake Lock** wird bei Start/Weiter angefordert und nach jedem Zurückkehren in die App erneuert.

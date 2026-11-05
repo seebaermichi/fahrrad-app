@@ -117,28 +117,74 @@
       </footer>
     </div>
 
-    <!-- Liste der gespeicherten Fahrten -->
+    <!-- Fahrtenbuch: Fahrten, Statistik, Touren -->
     <section class="sheet" id="rides" hidden aria-labelledby="rides-title">
       <header class="sheet-bar">
-        <h1 id="rides-title">Fahrten</h1>
-        <button class="text-btn" type="button" data-close="rides">Fertig</button>
+        <h1 id="rides-title">Fahrtenbuch</h1>
+        <button class="text-btn end" type="button" data-close="rides">Fertig</button>
+      </header>
+      <div class="segmented sheet-tabs" id="book-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="rides">Fahrten</button>
+        <button type="button" role="tab" data-tab="stats">Statistik</button>
+        <button type="button" role="tab" data-tab="tours">Touren</button>
+      </div>
+      <div class="sheet-body" id="book-body">
+        <div id="panel-rides" role="tabpanel">
+          <ul class="ride-list" id="ride-list"></ul>
+          <p class="empty" id="rides-empty" hidden>Noch keine Fahrten gespeichert.</p>
+        </div>
+
+        <div id="panel-stats" role="tabpanel" hidden>
+          <p class="empty" id="stats-empty" hidden>Noch keine Fahrten gespeichert.</p>
+          <div id="stats-content">
+            <dl class="detail-stats overview" id="stats-overview"></dl>
+            <div class="segmented" id="stats-periods">
+              <button type="button" data-period="day">Tag</button>
+              <button type="button" data-period="week">Woche</button>
+              <button type="button" data-period="month">Monat</button>
+            </div>
+            <ul class="period-list" id="period-list"></ul>
+          </div>
+        </div>
+
+        <div id="panel-tours" role="tabpanel" hidden>
+          <p class="hint">
+            Fahrten mit gleichem Start und gleichem Ziel (je bis 100&nbsp;m Abstand) bilden eine
+            Tour, auch wenn der Weg dazwischen anders war. Antippen zum Vergleichen und Benennen.
+          </p>
+          <ul class="ride-list" id="tour-list"></ul>
+          <p class="empty" id="tours-empty" hidden>Noch keine Strecke mehrfach gefahren.</p>
+        </div>
+
+        <p class="version" id="version"></p>
+      </div>
+    </section>
+
+    <!-- Eine Tour: alle Fahrten im Vergleich -->
+    <section class="sheet" id="tour" hidden aria-labelledby="tour-title">
+      <header class="sheet-bar">
+        <button class="text-btn back" type="button" data-close="tour">‹ Touren</button>
+        <h1 id="tour-title">Tour</h1>
+        <button class="text-btn end" id="btn-tour-name" type="button">Benennen</button>
       </header>
       <div class="sheet-body">
-        <ul class="ride-list" id="ride-list"></ul>
-        <p class="empty" id="rides-empty" hidden>Noch keine Fahrten gespeichert.</p>
-        <p class="version" id="version"></p>
+        <div class="detail-map" id="tour-map"></div>
+        <dl class="detail-stats" id="tour-stats"></dl>
+        <h2 class="section-title">Fahrten im Vergleich</h2>
+        <ul class="ride-list" id="tour-rides"></ul>
       </div>
     </section>
 
     <!-- Einzelne Fahrt -->
     <section class="sheet" id="detail" hidden aria-labelledby="detail-title">
       <header class="sheet-bar">
-        <button class="text-btn back" type="button" data-close="detail">‹ Fahrten</button>
+        <button class="text-btn back" id="detail-back" type="button" data-close="detail">‹ Fahrten</button>
         <h1 id="detail-title">Fahrt</h1>
         <span class="bar-spacer"></span>
       </header>
       <div class="sheet-body">
         <div class="detail-map" id="detail-map"></div>
+        <p class="detail-tour" id="detail-tour" hidden></p>
         <dl class="detail-stats" id="detail-stats"></dl>
         <div class="detail-actions">
           <button class="btn primary" id="btn-gpx" type="button">GPX exportieren</button>
@@ -166,6 +212,7 @@
       <form method="dialog">
         <h2 id="dialog-title"></h2>
         <p id="dialog-text"></p>
+        <input class="dialog-input" id="dialog-input" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" hidden />
         <div class="dialog-buttons" id="dialog-buttons"></div>
       </form>
     </dialog>

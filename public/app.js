@@ -1,7 +1,7 @@
 // Fahrrad-App – Tacho, Track und Fahrtenbuch. Vanilla JS ohne Build-Schritt.
 //
 // Bei jedem Release die Versionsnummer hier UND in sw.js hochzählen (siehe README).
-const APP_VERSION = '0.2.0'
+const APP_VERSION = '0.3.0'
 
 ;(() => {
   'use strict'
@@ -12,9 +12,17 @@ const APP_VERSION = '0.2.0'
   const MIN_STEP = 5 // m – kleinere Sprünge sind meist GPS-Rauschen im Stand
   const MAX_SPEED = 25 // m/s (90 km/h) – schnellere „Sprünge“ sind Ausreißer
   const STILL_SPEED = 0.8 // m/s – darunter gilt man als stehend
-  const STALE_AFTER = 8000 // ms ohne neuen Fix → Geschwindigkeit unbekannt
+  const STALE_AFTER = 8000 // ms ohne neuen Fix bzw. Tempowert → Geschwindigkeit unbekannt
   const SAVE_EVERY = 15000 // ms – laufende Fahrt zwischenspeichern
-  const SMOOTHING = 3 // Anzahl Werte im gleitenden Durchschnitt
+  const SPEED_ACCURACY = 25 // m – ungenauere Fixes liefern kein Tempo (z. B. WLAN-Ortung beim Start)
+  const MAX_ACCEL = 3 // m/s² – schnelleres Beschleunigen schafft kein Rad, das ist ein GPS-Sprung
+  const SMOOTHING = 5 // Anzahl Werte im gleitenden Median
+  const MAX_HOLD = 3000 // ms – so lange muss ein Tempo anliegen, um als Max-Tempo zu zählen
+  const ELE_SMOOTH = 2 // Punkte links und rechts im gleitenden Mittel der Höhe
+  const ELE_THRESHOLD = 5 // m – kleinere Höhenänderungen sind GPS-Rauschen
+  const TOUR_RADIUS = 100 // m – so nah müssen Start und Ziel liegen, damit es dieselbe Tour ist
+  const LOOP_TOLERANCE = 0.15 // Rundfahrten: Distanz darf höchstens 15 % abweichen
+  const MIN_TOUR_DISTANCE = 500 // m – kürzere Fahrten (versehentlich gestartet) bilden keine Tour
   const READY_AGAIN_AFTER = 5 * 60000 // ms im Hintergrund, nach denen das Start-Overlay wiederkommt
 
   // --- Hilfsfunktionen -------------------------------------------------------
@@ -60,22 +68,87 @@ const APP_VERSION = '0.2.0'
 
   const round = (value, digits) => Math.round(value * 10 ** digits) / 10 ** digits
 
+  const fmt0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 })
+
+  function formatAscent(meters) {
+    return meters == null ? '–' : `${fmt0.format(meters)} m`
+  }
+
+  /** Kurze Dauer für Listen, z. B. „1:05 h“. */
+  function formatHours(ms) {
+    const min = Math.round(ms / 60000)
+    return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} h`
+  }
+
+  const dist = (a, b) => haversine(a[0], a[1], b[0], b[1])
+
+  function median(values) {
+    const sorted = [...values].sort((a, b) => a - b)
+    const mid = sorted.length >> 1
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+  }
+
+  /**
+   * Höhenmeter bergauf. Die GPS-Höhe schwankt um ±10 m und mehr: Einfach jedes Auf und Ab zu
+   * addieren, ergäbe auch im Flachen Hunderte Meter. Deshalb erst glätten (gleitendes Mittel),
+   * dann nur Anstiege zählen, die mindestens ELE_THRESHOLD über dem letzten Bezugspunkt liegen.
+   * Ergibt null, wenn der Track keine Höhenwerte hat.
+   */
+  function ascentOf(segments) {
+    let total = null
+    for (const segment of segments) {
+      const ele = segment.map((p) => p[3]).filter((e) => e != null && Number.isFinite(e))
+      if (ele.length < 2) continue
+      total ??= 0
+      const smooth = ele.map((_, i) => {
+        const part = ele.slice(Math.max(0, i - ELE_SMOOTH), i + ELE_SMOOTH + 1)
+        return part.reduce((a, b) => a + b, 0) / part.length
+      })
+      let ref = smooth[0]
+      for (const e of smooth) {
+        if (e - ref >= ELE_THRESHOLD) {
+          total += e - ref
+          ref = e
+        } else if (ref - e >= ELE_THRESHOLD) {
+          ref = e
+        }
+      }
+    }
+    return total == null ? null : Math.round(total)
+  }
+
+  /** Start, Ziel und Höhenmeter für die Zusammenfassung einer Fahrt. */
+  function trackFacts(segments) {
+    const filled = segments.filter((s) => s.length)
+    const first = filled[0]?.[0]
+    const last = filled.at(-1)?.at(-1)
+    return {
+      from: first ? [first[0], first[1]] : null,
+      to: last ? [last[0], last[1]] : null,
+      ascent: ascentOf(filled),
+    }
+  }
+
   // --- Speicher (IndexedDB) ----------------------------------------------------
   //
   // rides:  Zusammenfassung je Fahrt (für die Liste, klein)
   // tracks: die Punkte je Fahrt (nur für Details/Export geladen)
   // state:  die gerade laufende Fahrt, damit sie einen Absturz/Reload übersteht
+  // tours:  benannte Touren (Name + Start/Ziel), ab Datenbank-Version 2
 
   const db = (() => {
     let opening
     function open() {
       opening ??= new Promise((resolve, reject) => {
-        const req = indexedDB.open('fahrrad', 1)
-        req.onupgradeneeded = () => {
+        const req = indexedDB.open('fahrrad', 2)
+        req.onupgradeneeded = (event) => {
           const d = req.result
-          d.createObjectStore('rides', { keyPath: 'id' })
-          d.createObjectStore('tracks')
-          d.createObjectStore('state')
+          if (event.oldVersion < 1) {
+            d.createObjectStore('rides', { keyPath: 'id' })
+            d.createObjectStore('tracks')
+            d.createObjectStore('state')
+          }
+          if (event.oldVersion < 2) d.createObjectStore('tours', { keyPath: 'id' })
         }
         req.onsuccess = () => resolve(req.result)
         req.onerror = () => reject(req.error)
@@ -112,6 +185,9 @@ const APP_VERSION = '0.2.0'
 
   let lastFix = null // letzter GPS-Fix überhaupt (für Anzeige und Geschwindigkeit)
   let speedSamples = []
+  let speedRef = null // { v, t } – letzter übernommener Rohwert, für die Beschleunigungsprüfung
+  let speedAt = 0 // Zeitpunkt des letzten übernommenen Tempowerts
+  let speedHistory = [] // [t, v] geglättet – für das Max-Tempo
   let currentSpeed = null // m/s, geglättet
   let geoDenied = false
   let follow = true
@@ -195,23 +271,51 @@ const APP_VERSION = '0.2.0'
 
   // --- GPS ---------------------------------------------------------------------------
 
+  // Direkt nach dem Öffnen ortet das iPhone oft erst per WLAN/Mobilfunk (±50–100 m). Kommt dann
+  // das GPS dazu, springt die Position – und mit ihr das Tempo, auch im Stand. Darum:
+  // 1. Tempo nur aus genauen Fixes, auch wenn das iPhone selbst einen Wert mitliefert.
+  // 2. Unmögliche Beschleunigung verwerfen (Bezug: letzter übernommener Wert).
+  // 3. Median statt Mittelwert: Ein einzelner Ausreißer verschiebt die Anzeige nicht.
   function updateSpeed(fix) {
+    if (fix.acc > SPEED_ACCURACY) return
     let speed = fix.speed
     if (speed == null || !(speed >= 0)) {
       // Kein Wert vom GPS: aus den letzten beiden ausreichend genauen Fixes berechnen.
       speed = null
-      if (lastFix && fix.acc <= MAX_ACCURACY && lastFix.acc <= MAX_ACCURACY) {
+      if (lastFix && lastFix.acc <= SPEED_ACCURACY) {
         const dt = (fix.t - lastFix.t) / 1000
         if (dt >= 0.5 && dt <= 10) speed = haversine(lastFix.lat, lastFix.lon, fix.lat, fix.lon) / dt
       }
     }
     if (speed == null) return
 
-    if (lastFix && fix.t - lastFix.t > 5000) speedSamples = []
+    if (speedRef && fix.t - speedRef.t > 5000) {
+      speedSamples = []
+      speedHistory = []
+      speedRef = null
+    }
+    // Ohne Bezug (Start, längere Lücke) wie aus dem Stand: höchstens MAX_ACCEL in einer Sekunde.
+    const ref = speedRef ?? { v: 0, t: fix.t - 1000 }
+    const dt = Math.max(0, (fix.t - ref.t) / 1000)
+    if (speed > ref.v + MAX_ACCEL * dt) return
+    speedRef = { v: speed, t: fix.t }
+    speedAt = Date.now()
+
     speedSamples.push(speed)
     if (speedSamples.length > SMOOTHING) speedSamples.shift()
-    currentSpeed = speedSamples.reduce((a, b) => a + b, 0) / speedSamples.length
+    currentSpeed = median(speedSamples)
     if (currentSpeed < 0.4) currentSpeed = 0 // unter ~1,5 km/h: Stillstand
+
+    if (status === 'recording') updateMaxSpeed(fix.t)
+  }
+
+  /** Max-Tempo: das höchste Tempo, das mindestens MAX_HOLD lang durchgehend anlag. */
+  function updateMaxSpeed(t) {
+    speedHistory.push([t, currentSpeed])
+    speedHistory = speedHistory.filter(([ht]) => ht >= t - MAX_HOLD)
+    if (speedHistory.length < 3 || t - speedHistory[0][0] < MAX_HOLD - 1000) return
+    const held = Math.min(...speedHistory.map(([, v]) => v))
+    ride.maxSpeed = Math.max(ride.maxSpeed, held)
   }
 
   function addToTrack(fix) {
@@ -232,7 +336,6 @@ const APP_VERSION = '0.2.0'
     }
 
     segment.push(point)
-    if (currentSpeed != null) ride.maxSpeed = Math.max(ride.maxSpeed, currentSpeed)
     const line = trackLines[trackLines.length - 1] ?? newTrackLine()
     line.addLatLng([point[0], point[1]])
   }
@@ -363,6 +466,7 @@ const APP_VERSION = '0.2.0'
       return
     }
 
+    speedHistory = []
     ride = {
       id: Date.now(),
       start: Date.now(),
@@ -399,6 +503,7 @@ const APP_VERSION = '0.2.0'
     }
     status = 'recording'
     resumedAt = Date.now()
+    speedHistory = []
     const fix = freshFix()
     if (fix) addToTrack(fix)
     requestWakeLock()
@@ -456,6 +561,7 @@ const APP_VERSION = '0.2.0'
           movingMs: finished.movingMs,
           maxSpeed: finished.maxSpeed,
           points: segments.reduce((n, s) => n + s.length, 0),
+          ...trackFacts(segments),
         }
         await db.put('tracks', segments, finished.id)
         await db.put('rides', summary)
@@ -534,7 +640,8 @@ const APP_VERSION = '0.2.0'
   }
 
   function renderSpeed() {
-    const kmh = freshFix() && currentSpeed != null ? currentSpeed * 3.6 : null
+    const fresh = freshFix() && Date.now() - speedAt < STALE_AFTER
+    const kmh = fresh && currentSpeed != null ? currentSpeed * 3.6 : null
     if (kmh == null) {
       $('speed-int').textContent = '–'
       $('speed-dec').textContent = ''
@@ -606,11 +713,21 @@ const APP_VERSION = '0.2.0'
   })
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor)
 
-  // --- Fahrtenliste & Details ---------------------------------------------------------
+  // --- Fahrtenbuch: Fahrten, Statistik, Touren ------------------------------------------
+
+  let book = null // { rides, groups, byRide } – beim Öffnen des Fahrtenbuchs geladen
+  let bookTab = 'rides'
+  let statsPeriod = 'week'
+  try {
+    bookTab = ['rides', 'stats', 'tours'].find((t) => t === localStorage.getItem('fahrrad-tab')) ?? bookTab
+    statsPeriod = ['day', 'week', 'month'].find((p) => p === localStorage.getItem('fahrrad-period')) ?? statsPeriod
+  } catch {}
 
   let detailMap = null
   let detailRide = null
   let detailTrack = null
+  let tourMap = null
+  let tourRideIds = [] // Fahrten der offenen Tour – darüber findet man sie nach Änderungen wieder
 
   function openSheet(id) {
     $(id).hidden = false
@@ -622,64 +739,532 @@ const APP_VERSION = '0.2.0'
       detailMap.remove()
       detailMap = null
     }
+    if (id === 'tour' && tourMap) {
+      tourMap.remove()
+      tourMap = null
+    }
   }
 
   document.querySelectorAll('[data-close]').forEach((btn) =>
     btn.addEventListener('click', () => closeSheet(btn.dataset.close)),
   )
 
-  async function showRides() {
-    const rides = (await db.getAll('rides')).sort((a, b) => b.start - a.start)
-    const list = $('ride-list')
-    list.replaceChildren()
-    $('rides-empty').hidden = rides.length > 0
+  const plural = (n, one, many) => `${fmt0.format(n)} ${n === 1 ? one : many}`
 
+  /**
+   * Alle Fahrten, neueste zuerst. Fahrten von vor Version 0.3.0 bekommen Start, Ziel und
+   * Höhenmeter einmalig aus ihrem Track nachgetragen.
+   */
+  async function loadRides() {
+    const rides = await db.getAll('rides')
     for (const r of rides) {
-      const li = document.createElement('li')
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.className = 'ride-item'
-
-      const main = document.createElement('div')
-      main.className = 'ride-main'
-      const date = document.createElement('div')
-      date.className = 'ride-date'
-      date.textContent = `${fmtDate.format(r.start)}, ${fmtTime.format(r.start)}`
-      const meta = document.createElement('div')
-      meta.className = 'ride-meta'
-      meta.textContent = `${formatDuration(r.movingMs)} · Ø ${fmt1.format(averageKmh(r.distance, r.movingMs))} km/h`
-      main.append(date, meta)
-
-      const km = document.createElement('div')
-      km.className = 'ride-km'
-      km.innerHTML = `${formatKm(r.distance)}<small>km</small>`
-
-      const chevron = document.createElement('span')
-      chevron.className = 'chevron'
-      chevron.textContent = '›'
-
-      btn.append(main, km, chevron)
-      btn.addEventListener('click', () => showDetail(r))
-      li.append(btn)
-      list.append(li)
+      if ('ascent' in r) continue
+      Object.assign(r, trackFacts((await db.get('tracks', r.id)) ?? []))
+      await db.put('rides', r)
     }
+    return rides.sort((a, b) => b.start - a.start)
+  }
 
+  // --- Touren --------------------------------------------------------------------------
+  //
+  // Eine Tour sind Fahrten mit gleichem Start und gleichem Ziel (je höchstens TOUR_RADIUS
+  // entfernt). Der Weg dazwischen darf sich unterscheiden – so sieht man, welcher Weg kürzer
+  // oder schneller war. Hin- und Rückweg sind verschiedene Touren. Benannte Touren stehen in
+  // IndexedDB, alle anderen werden bei jedem Öffnen neu aus den Fahrten gebildet.
+
+  function sameTour(r, anchor) {
+    if (dist(r.from, anchor.from) > TOUR_RADIUS || dist(r.to, anchor.to) > TOUR_RADIUS) return false
+    // Rundfahrten ab Zuhause hätten alle denselben Start und dasselbe Ziel – dort zusätzlich die
+    // Länge vergleichen, sonst landen die kurze Feierabendrunde und die Tagestour in einer Tour.
+    const loop = dist(anchor.from, anchor.to) <= TOUR_RADIUS
+    return !loop || Math.abs(r.distance - anchor.distance) <= LOOP_TOLERANCE * anchor.distance
+  }
+
+  function isLoop(g) {
+    return dist(g.anchor.from, g.anchor.to) <= TOUR_RADIUS
+  }
+
+  /** Fahrten zu Touren gruppieren: zuerst zu benannten Touren, sonst zur ersten passenden Fahrt. */
+  function groupTours(rides, named) {
+    const groups = named.map((tour) => ({ tour, anchor: tour, rides: [] }))
+    const byRide = new Map()
+    const candidates = rides
+      .filter((r) => r.from && r.to && r.distance >= MIN_TOUR_DISTANCE)
+      .sort((a, b) => a.start - b.start)
+    for (const r of candidates) {
+      let g = groups.find((g) => sameTour(r, g.anchor))
+      if (!g) {
+        g = { tour: null, anchor: r, rides: [] }
+        groups.push(g)
+      }
+      g.rides.push(r)
+      byRide.set(r.id, g)
+    }
+    const shown = groups.filter((g) => g.rides.length >= 2 || (g.tour && g.rides.length > 0))
+    for (const g of shown) g.rides.sort((a, b) => b.start - a.start)
+    shown.sort((a, b) => b.rides[0].start - a.rides[0].start)
+    return { groups: shown, byRide }
+  }
+
+  function tourName(g) {
+    return g.tour?.name ?? (isLoop(g) ? 'Rundfahrt ohne Namen' : 'Tour ohne Namen')
+  }
+
+  /** Benannte Tour einer Fahrt, falls es eine gibt. */
+  function namedTourOf(r) {
+    const g = book?.byRide.get(r.id)
+    return g?.tour && book.groups.includes(g) ? g : null
+  }
+
+  async function loadBook() {
+    const [rides, named] = await Promise.all([loadRides(), db.getAll('tours')])
+    book = { rides, ...groupTours(rides, named) }
+  }
+
+  // --- Fahrtenbuch anzeigen -------------------------------------------------------------
+
+  async function showBook() {
+    await loadBook()
+    renderBook()
     $('version').textContent = `Version ${APP_VERSION}`
     openSheet('rides')
   }
 
-  async function showDetail(r) {
+  /** Nach Löschen oder Umbenennen: Daten neu laden, alle offenen Ansichten auffrischen. */
+  async function refreshBook() {
+    await loadBook()
+    renderBook()
+    if (!$('tour').hidden) {
+      const g = tourRideIds.map((id) => book.byRide.get(id)).find((g) => g && book.groups.includes(g))
+      if (g) showTour(g)
+      else closeSheet('tour')
+    }
+  }
+
+  function renderBook() {
+    for (const btn of document.querySelectorAll('#book-tabs [data-tab]')) {
+      const active = btn.dataset.tab === bookTab
+      btn.setAttribute('aria-selected', String(active))
+      $(`panel-${btn.dataset.tab}`).hidden = !active
+    }
+    if (bookTab === 'rides') renderRideList()
+    else if (bookTab === 'stats') renderStatistics()
+    else renderTourList()
+  }
+
+  for (const btn of document.querySelectorAll('#book-tabs [data-tab]')) {
+    btn.addEventListener('click', () => {
+      bookTab = btn.dataset.tab
+      try {
+        localStorage.setItem('fahrrad-tab', bookTab)
+      } catch {}
+      renderBook()
+      $('book-body').scrollTop = 0
+    })
+  }
+
+  /** Ein Listeneintrag wie in der Fahrtenliste: Titel, Zeile darunter, Wert rechts. */
+  function listItem({ title, meta, value, unit, tags = [], onClick }) {
+    const li = document.createElement('li')
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'ride-item'
+
+    const main = document.createElement('div')
+    main.className = 'ride-main'
+    const head = document.createElement('div')
+    head.className = 'ride-date'
+    head.textContent = title
+    main.append(head)
+    if (tags.length) {
+      const box = document.createElement('div')
+      box.className = 'tags'
+      for (const t of tags) {
+        const span = document.createElement('span')
+        span.className = 'tag'
+        span.textContent = t
+        box.append(span)
+      }
+      main.append(box)
+    }
+    const line = document.createElement('div')
+    line.className = 'ride-meta'
+    line.textContent = meta
+    main.append(line)
+
+    const right = document.createElement('div')
+    right.className = 'ride-km'
+    right.textContent = value
+    if (unit) {
+      const small = document.createElement('small')
+      small.textContent = unit
+      right.append(small)
+    }
+
+    const chevron = document.createElement('span')
+    chevron.className = 'chevron'
+    chevron.textContent = '›'
+
+    btn.append(main, right, chevron)
+    btn.addEventListener('click', onClick)
+    li.append(btn)
+    return li
+  }
+
+  function rideMeta(r) {
+    const parts = [formatDuration(r.movingMs), `Ø ${fmt1.format(averageKmh(r.distance, r.movingMs))} km/h`]
+    if (r.ascent != null) parts.push(`↑ ${formatAscent(r.ascent)}`)
+    return parts.join(' · ')
+  }
+
+  function renderRideList() {
+    const list = $('ride-list')
+    list.replaceChildren()
+    $('rides-empty').hidden = book.rides.length > 0
+    for (const r of book.rides) {
+      const g = namedTourOf(r)
+      list.append(
+        listItem({
+          title: `${fmtDate.format(r.start)}, ${fmtTime.format(r.start)}`,
+          tags: g ? [g.tour.name] : [],
+          meta: rideMeta(r),
+          value: formatKm(r.distance),
+          unit: 'km',
+          onClick: () => showDetail(r, 'rides'),
+        }),
+      )
+    }
+  }
+
+  // --- Statistik ------------------------------------------------------------------------
+
+  const fmtDayShort = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short' })
+  const fmtDM = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' })
+  const fmtMonth = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' })
+
+  function startOfDay(t) {
+    const d = new Date(t)
+    d.setHours(0, 0, 0, 0)
+    return d
+  }
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+  /** Die Woche beginnt am Montag. */
+  const startOfWeek = (t) => {
+    const d = startOfDay(t)
+    return addDays(d, -((d.getDay() + 6) % 7))
+  }
+  const startOfMonth = (t) => {
+    const d = new Date(t)
+    return new Date(d.getFullYear(), d.getMonth(), 1)
+  }
+
+  /** Kalenderwoche nach ISO 8601 (die Woche mit dem ersten Donnerstag ist KW 1). */
+  function isoWeek(monday) {
+    const thursday = addDays(monday, 3)
+    const jan4 = new Date(thursday.getFullYear(), 0, 4)
+    const week = 1 + Math.round(((thursday - jan4) / 86400000 - 3 + ((jan4.getDay() + 6) % 7)) / 7)
+    return { week, year: thursday.getFullYear() }
+  }
+
+  const PERIODS = {
+    day: {
+      start: startOfDay,
+      next: (d) => addDays(d, 1),
+      label: (d) => (d.getFullYear() === new Date().getFullYear() ? fmtDayShort : fmtDate).format(d),
+      gaps: false, // nur Tage mit Fahrt – sonst wird die Liste endlos
+    },
+    week: {
+      start: startOfWeek,
+      next: (d) => addDays(d, 7),
+      label: (d) => {
+        const { week, year } = isoWeek(d)
+        const kw = year === new Date().getFullYear() ? `KW ${week}` : `KW ${week}/${year}`
+        return `${kw} · ${fmtDM.format(d)} – ${fmtDM.format(addDays(d, 6))}`
+      },
+      gaps: true,
+    },
+    month: {
+      start: startOfMonth,
+      next: (d) => new Date(d.getFullYear(), d.getMonth() + 1, 1),
+      label: (d) => fmtMonth.format(d),
+      gaps: true,
+    },
+  }
+
+  function emptyBucket(start) {
+    return { start, distance: 0, movingMs: 0, ascent: null, count: 0 }
+  }
+
+  function addToBucket(b, r) {
+    b.distance += r.distance
+    b.movingMs += r.movingMs
+    b.count += 1
+    if (r.ascent != null) b.ascent = (b.ascent ?? 0) + r.ascent
+  }
+
+  /** Summen je Tag/Woche/Monat, neueste zuerst. Eine Fahrt zählt zu dem Tag, an dem sie begann. */
+  function periodBuckets(rides, period) {
+    const p = PERIODS[period]
+    const buckets = new Map()
+    for (const r of rides) {
+      const start = p.start(r.start)
+      const key = start.getTime()
+      if (!buckets.has(key)) buckets.set(key, emptyBucket(start))
+      addToBucket(buckets.get(key), r)
+    }
+    if (p.gaps && rides.length) {
+      const now = p.start(Date.now()).getTime()
+      for (let d = p.start(rides.at(-1).start); d.getTime() <= now; d = p.next(d)) {
+        if (!buckets.has(d.getTime())) buckets.set(d.getTime(), emptyBucket(d))
+      }
+    }
+    return [...buckets.values()].sort((a, b) => b.start - a.start)
+  }
+
+  function renderStatistics() {
+    const rides = book.rides
+    $('stats-empty').hidden = rides.length > 0
+    $('stats-content').hidden = rides.length === 0
+
+    for (const btn of document.querySelectorAll('#stats-periods [data-period]')) {
+      btn.setAttribute('aria-selected', String(btn.dataset.period === statsPeriod))
+    }
+
+    // Überblick: diese Woche, dieser Monat, dieses Jahr, gesamt
+    const now = Date.now()
+    const since = (t) => rides.filter((r) => r.start >= t)
+    const total = (list) => {
+      const b = emptyBucket(null)
+      for (const r of list) addToBucket(b, r)
+      return b
+    }
+    const yearStart = new Date(new Date().getFullYear(), 0, 1).getTime()
+    const overview = [
+      ['Diese Woche', total(since(startOfWeek(now).getTime()))],
+      ['Dieser Monat', total(since(startOfMonth(now).getTime()))],
+      ['Dieses Jahr', total(since(yearStart))],
+      ['Gesamt', total(rides)],
+    ]
+    const dl = $('stats-overview')
+    dl.replaceChildren()
+    for (const [label, b] of overview) {
+      const div = document.createElement('div')
+      const dt = document.createElement('dt')
+      dt.textContent = label
+      const dd = document.createElement('dd')
+      dd.textContent = `${formatKm(b.distance)} km`
+      const sub = document.createElement('span')
+      sub.className = 'stat-sub'
+      sub.textContent = plural(b.count, 'Fahrt', 'Fahrten')
+      div.append(dt, dd, sub)
+      dl.append(div)
+    }
+
+    // Liste je Zeitraum, mit Balken im Verhältnis zum stärksten Zeitraum
+    const buckets = periodBuckets(rides, statsPeriod)
+    const max = Math.max(...buckets.map((b) => b.distance), 1)
+    const list = $('period-list')
+    list.replaceChildren()
+    for (const b of buckets) {
+      const li = document.createElement('li')
+      li.className = 'period'
+      if (!b.count) li.classList.add('none')
+
+      const head = document.createElement('div')
+      head.className = 'period-head'
+      const label = document.createElement('span')
+      label.className = 'period-label'
+      label.textContent = PERIODS[statsPeriod].label(b.start)
+      const km = document.createElement('span')
+      km.className = 'period-km'
+      km.textContent = formatKm(b.distance)
+      const unit = document.createElement('small')
+      unit.textContent = 'km'
+      km.append(unit)
+      head.append(label, km)
+
+      const bar = document.createElement('div')
+      bar.className = 'period-bar'
+      const fill = document.createElement('span')
+      fill.style.width = `${(b.distance / max) * 100}%`
+      bar.append(fill)
+
+      const meta = document.createElement('div')
+      meta.className = 'period-meta'
+      const parts = b.count ? [plural(b.count, 'Fahrt', 'Fahrten'), formatHours(b.movingMs)] : ['keine Fahrt']
+      if (b.count && b.ascent != null) parts.push(`↑ ${formatAscent(b.ascent)}`)
+      meta.textContent = parts.join(' · ')
+
+      li.append(head, bar, meta)
+      list.append(li)
+    }
+  }
+
+  for (const btn of document.querySelectorAll('#stats-periods [data-period]')) {
+    btn.addEventListener('click', () => {
+      statsPeriod = btn.dataset.period
+      try {
+        localStorage.setItem('fahrrad-period', statsPeriod)
+      } catch {}
+      renderStatistics()
+    })
+  }
+
+  // --- Touren anzeigen ------------------------------------------------------------------
+
+  function renderTourList() {
+    const list = $('tour-list')
+    list.replaceChildren()
+    $('tours-empty').hidden = book.groups.length > 0
+    for (const g of book.groups) {
+      const typical = median(g.rides.map((r) => r.distance))
+      list.append(
+        listItem({
+          title: tourName(g),
+          meta: `${plural(g.rides.length, 'Fahrt', 'Fahrten')} · zuletzt ${fmtDM.format(g.rides[0].start)}`,
+          value: formatKm(typical),
+          unit: 'km',
+          onClick: () => showTour(g),
+        }),
+      )
+    }
+  }
+
+  function formatDelta(ms) {
+    const s = Math.round(ms / 1000)
+    return `+${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  }
+
+  async function showTour(g) {
+    tourRideIds = g.rides.map((r) => r.id)
+    $('tour-title').textContent = tourName(g)
+    $('btn-tour-name').textContent = g.tour ? 'Umbenennen' : 'Benennen'
+    $('btn-tour-name').onclick = () => nameTour(g)
+
+    const rides = g.rides
+    const fastest = rides.reduce((a, b) => (b.movingMs < a.movingMs ? b : a))
+    const shortest = rides.reduce((a, b) => (b.distance < a.distance ? b : a))
+    const quickest = rides.reduce((a, b) =>
+      averageKmh(b.distance, b.movingMs) > averageKmh(a.distance, a.movingMs) ? b : a,
+    )
+    const ascents = rides.map((r) => r.ascent).filter((a) => a != null)
+    const minKm = Math.min(...rides.map((r) => r.distance))
+    const maxKm = Math.max(...rides.map((r) => r.distance))
+    const stats = [
+      ['Fahrten', fmt0.format(rides.length)],
+      ['Distanz', minKm === maxKm ? `${formatKm(minKm)} km` : `${fmt1.format(minKm / 1000)}–${fmt1.format(maxKm / 1000)} km`],
+      ['Bestzeit', formatDuration(fastest.movingMs)],
+      ['Ø Fahrzeit', formatDuration(rides.reduce((n, r) => n + r.movingMs, 0) / rides.length)],
+      ['Bestes Ø', `${fmt1.format(averageKmh(quickest.distance, quickest.movingMs))} km/h`],
+      ['Ø Anstieg', ascents.length ? formatAscent(ascents.reduce((a, b) => a + b, 0) / ascents.length) : '–'],
+    ]
+    const dl = $('tour-stats')
+    dl.replaceChildren()
+    for (const [label, value] of stats) {
+      const div = document.createElement('div')
+      const dt = document.createElement('dt')
+      dt.textContent = label
+      const dd = document.createElement('dd')
+      dd.textContent = value
+      div.append(dt, dd)
+      dl.append(div)
+    }
+
+    // Vergleich: Abstand zur Bestzeit, Kennzeichen für schnellste und kürzeste Fahrt
+    const list = $('tour-rides')
+    list.replaceChildren()
+    const distancesDiffer = maxKm - minKm > 50
+    for (const r of rides) {
+      const tags = []
+      if (rides.length > 1 && r === fastest) tags.push('Schnellste')
+      if (distancesDiffer && r === shortest) tags.push('Kürzeste')
+      let meta = rideMeta(r)
+      if (r !== fastest) meta = meta.replace(formatDuration(r.movingMs), `${formatDuration(r.movingMs)} (${formatDelta(r.movingMs - fastest.movingMs)})`)
+      list.append(
+        listItem({
+          title: `${fmtDate.format(r.start)}, ${fmtTime.format(r.start)}`,
+          tags,
+          meta,
+          value: formatKm(r.distance),
+          unit: 'km',
+          onClick: () => showDetail(r, 'tour'),
+        }),
+      )
+    }
+
+    openSheet('tour')
+
+    // Alle Wege der Tour übereinander, damit man Abweichungen sieht.
+    const tracks = await Promise.all(rides.map((r) => db.get('tracks', r.id)))
+    requestAnimationFrame(() => {
+      tourMap?.remove()
+      tourMap = L.map('tour-map', { zoomControl: false })
+      L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(tourMap)
+      tourMap.attributionControl.setPrefix(false)
+      const bounds = L.latLngBounds([])
+      for (const track of tracks) {
+        const segments = (track ?? []).map((s) => s.map((p) => [p[0], p[1]])).filter((s) => s.length)
+        if (!segments.length) continue
+        const line = L.polyline(segments, { color: accentColor(), weight: 4, opacity: 0.55 }).addTo(tourMap)
+        bounds.extend(line.getBounds())
+      }
+      addEndpoints(tourMap, g.anchor.from, g.anchor.to)
+      if (bounds.isValid()) tourMap.fitBounds(bounds, { padding: [24, 24] })
+      else tourMap.setView(g.anchor.from, 14)
+    })
+  }
+
+  async function nameTour(g) {
+    const name = await askText({
+      title: g.tour ? 'Tour umbenennen' : 'Tour benennen',
+      text: 'Zum Beispiel „Arbeit“ oder „Runde Grunewald“. Leer lassen entfernt den Namen.',
+      value: g.tour?.name ?? '',
+    })
+    if (name == null) return
+    try {
+      if (g.tour && name) await db.put('tours', { ...g.tour, name })
+      else if (g.tour) await db.del('tours', g.tour.id)
+      else if (name) {
+        // Start, Ziel und Länge der ältesten Fahrt werden zum Maßstab für künftige Fahrten.
+        const a = g.anchor
+        await db.put('tours', { id: Date.now(), name, from: a.from, to: a.to, distance: a.distance })
+      } else return
+      await refreshBook()
+      toast(name ? `Tour „${name}“ gespeichert` : 'Name entfernt')
+    } catch (err) {
+      console.error(err)
+      toast('Speichern fehlgeschlagen')
+    }
+  }
+
+  function addEndpoints(m, from, to) {
+    L.circleMarker(from, { radius: 7, color: '#fff', weight: 3, fillColor: '#16a34a', fillOpacity: 1 })
+      .bindTooltip('Start')
+      .addTo(m)
+    L.circleMarker(to, { radius: 7, color: '#fff', weight: 3, fillColor: '#d0281b', fillOpacity: 1 })
+      .bindTooltip('Ziel')
+      .addTo(m)
+  }
+
+  // --- Einzelne Fahrt -------------------------------------------------------------------
+
+  async function showDetail(r, from) {
     detailRide = r
     detailTrack = (await db.get('tracks', r.id)) ?? []
 
+    $('detail-back').textContent = from === 'tour' ? '‹ Tour' : '‹ Fahrten'
     $('detail-title').textContent = fmtDate.format(r.start)
+    const g = namedTourOf(r)
+    $('detail-tour').hidden = !g
+    if (g) $('detail-tour').textContent = `Tour: ${g.tour.name}`
+
     const stats = [
       ['Distanz', `${formatKm(r.distance)} km`],
       ['Fahrzeit', formatDuration(r.movingMs)],
       ['Ø Tempo', `${fmt1.format(averageKmh(r.distance, r.movingMs))} km/h`],
       ['Max. Tempo', `${fmt1.format(r.maxSpeed * 3.6)} km/h`],
-      ['Start', fmtTime.format(r.start)],
-      ['Ende', fmtTime.format(r.end)],
+      ['Anstieg', formatAscent(r.ascent)],
+      ['Uhrzeit', `${fmtTime.format(r.start)}–${fmtTime.format(r.end)}`],
     ]
     const dl = $('detail-stats')
     dl.replaceChildren()
@@ -697,20 +1282,14 @@ const APP_VERSION = '0.2.0'
 
     // Karte erst nach dem Einblenden anlegen, sonst kennt Leaflet die Größe nicht.
     requestAnimationFrame(() => {
+      detailMap?.remove()
       detailMap = L.map('detail-map', { zoomControl: false })
       L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(detailMap)
       detailMap.attributionControl.setPrefix(false)
-      const segments = detailTrack.map((s) => s.map((p) => [p[0], p[1]]))
-      if (segments.some((s) => s.length)) {
+      const segments = detailTrack.map((s) => s.map((p) => [p[0], p[1]])).filter((s) => s.length)
+      if (segments.length) {
         const line = L.polyline(segments, { color: accentColor(), weight: 5, opacity: 0.9 }).addTo(detailMap)
-        const first = detailTrack.find((s) => s.length)[0]
-        const last = detailTrack.findLast((s) => s.length).at(-1)
-        L.circleMarker([first[0], first[1]], { radius: 7, color: '#fff', weight: 3, fillColor: '#16a34a', fillOpacity: 1 })
-          .bindTooltip('Start')
-          .addTo(detailMap)
-        L.circleMarker([last[0], last[1]], { radius: 7, color: '#fff', weight: 3, fillColor: '#d0281b', fillOpacity: 1 })
-          .bindTooltip('Ziel')
-          .addTo(detailMap)
+        addEndpoints(detailMap, segments[0][0], segments.at(-1).at(-1))
         detailMap.fitBounds(line.getBounds(), { padding: [24, 24] })
       } else {
         detailMap.setView([51.1657, 10.4515], 6)
@@ -718,7 +1297,7 @@ const APP_VERSION = '0.2.0'
     })
   }
 
-  $('btn-rides').addEventListener('click', showRides)
+  $('btn-rides').addEventListener('click', showBook)
 
   $('btn-delete').addEventListener('click', async () => {
     const choice = await ask({
@@ -733,7 +1312,7 @@ const APP_VERSION = '0.2.0'
     await db.del('rides', detailRide.id)
     await db.del('tracks', detailRide.id)
     closeSheet('detail')
-    await showRides()
+    await refreshBook()
     toast('Fahrt gelöscht')
   })
 
@@ -799,10 +1378,13 @@ ${segs}
 
   // --- Dialog & Toast -----------------------------------------------------------------
 
-  function ask({ title, text, buttons }) {
+  function ask({ title, text, buttons, input }) {
     const dialog = $('dialog')
     $('dialog-title').textContent = title
     $('dialog-text').textContent = text
+    const field = $('dialog-input')
+    field.hidden = input == null
+    field.value = input ?? ''
     const box = $('dialog-buttons')
     box.replaceChildren()
     for (const b of buttons) {
@@ -814,9 +1396,24 @@ ${segs}
     }
     dialog.returnValue = ''
     dialog.showModal()
+    if (input != null) field.focus()
     return new Promise((resolve) => {
       dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true })
     })
+  }
+
+  /** Fragt einen kurzen Text ab. Ergibt null bei Abbruch. */
+  async function askText({ title, text, value }) {
+    const choice = await ask({
+      title,
+      text,
+      input: value,
+      buttons: [
+        { label: 'Speichern', value: 'save', kind: 'primary' },
+        { label: 'Abbrechen', value: 'cancel' },
+      ],
+    })
+    return choice === 'save' ? $('dialog-input').value.trim().slice(0, 40) : null
   }
 
   let toastTimer
