@@ -1,7 +1,7 @@
 // Fahrrad-App – Tacho, Track und Fahrtenbuch. Vanilla JS ohne Build-Schritt.
 //
 // Bei jedem Release die Versionsnummer hier UND in sw.js hochzählen (siehe README).
-const APP_VERSION = '0.3.0'
+const APP_VERSION = '0.3.1'
 
 ;(() => {
   'use strict'
@@ -1156,7 +1156,7 @@ const APP_VERSION = '0.3.0'
       ['Bestzeit', formatDuration(fastest.movingMs)],
       ['Ø Fahrzeit', formatDuration(rides.reduce((n, r) => n + r.movingMs, 0) / rides.length)],
       ['Bestes Ø', `${fmt1.format(averageKmh(quickest.distance, quickest.movingMs))} km/h`],
-      ['Ø Anstieg', ascents.length ? formatAscent(ascents.reduce((a, b) => a + b, 0) / ascents.length) : '–'],
+      ['Ø Höhenmeter ↑', ascents.length ? formatAscent(ascents.reduce((a, b) => a + b, 0) / ascents.length) : '–'],
     ]
     const dl = $('tour-stats')
     dl.replaceChildren()
@@ -1263,7 +1263,7 @@ const APP_VERSION = '0.3.0'
       ['Fahrzeit', formatDuration(r.movingMs)],
       ['Ø Tempo', `${fmt1.format(averageKmh(r.distance, r.movingMs))} km/h`],
       ['Max. Tempo', `${fmt1.format(r.maxSpeed * 3.6)} km/h`],
-      ['Anstieg', formatAscent(r.ascent)],
+      ['Höhenmeter ↑', formatAscent(r.ascent)],
       ['Uhrzeit', `${fmtTime.format(r.start)}–${fmtTime.format(r.end)}`],
     ]
     const dl = $('detail-stats')

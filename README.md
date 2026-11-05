@@ -141,7 +141,8 @@ Kartendaten © OpenStreetMap-Mitwirkende.
   würden, gelten als GPS-Sprung und werden verworfen (sonst zeigte die App direkt nach dem
   Öffnen im Stand mal 37 km/h). Geglättet per Median über 5 Werte. **Max. Tempo** zählt nur,
   wenn es mindestens 3 Sekunden anlag.
-- **Höhenmeter:** aus der GPS-Höhe der Trackpunkte. Gleitendes Mittel über 5 Punkte, dann
+- **Höhenmeter ↑:** Summe aller Anstiege einer Fahrt, Abfahrten werden nicht abgezogen (wie
+  „Höhenmeter“ bei Komoot und Strava). Berechnet aus der GPS-Höhe der Trackpunkte. Gleitendes Mittel über 5 Punkte, dann
   zählen nur Anstiege ab 5 m über dem letzten Bezugspunkt. Grob wie bei einfachen
   Fahrrad-Apps; Komoot und Strava rechnen mit Geländemodellen genauer.
 - **Distanz:** Haversine über die Track-Punkte. Verworfen werden Punkte mit Genauigkeit
