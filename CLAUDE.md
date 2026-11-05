@@ -19,6 +19,8 @@ Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Stufe 1 (
 - **Start per Overlay:** Beim Öffnen erscheint „Bereit zur Fahrt?“, ein Tipp startet die Fahrt und den Wake Lock. iOS erlaubt den Wake Lock nur nach einer Berührung. Eine automatische Erkennung des Losfahrens per Tempo will der Nutzer ausdrücklich **nicht**.
 - **Keine Auto-Pause:** Stehzeit an der Ampel zählt bewusst zu Fahrzeit und Ø-Tempo. Höchstens später als abschaltbare Einstellung, Standard „aus“.
 - **Fahrtenbuch (0.3.0):** Reiter Fahrten / Statistik (Tag, Woche, Monat) / Touren. Höhenmeter aus GPS-Höhe, geglättet. Touren = gleicher Start und gleiches Ziel je ≤ 100 m (50 m verworfen, weil das GPS beim Start oft 20–30 m danebenliegt). Anderer Weg zwischen A und B ist ausdrücklich gewollt (Vergleich, welcher Weg schneller war). Touren lassen sich benennen.
+- **Taschen-Modus (0.4.0):** Wunsch der Tochter (älteres iPhone, vermutlich 12): Handy in der Tasche. Display sperren geht nicht (iOS stoppt das GPS), deshalb bleibt das Display an und zeigt Schwarz, Karte pausiert. Entsperren durch 3 s Halten aufs Schloss (ausdrücklich 3 s gewünscht).
+- **Lücken ohne GPS (0.4.0):** Ab 15 s ohne brauchbaren Fix und 50 m Abstand bekommt der Trackpunkt eine `1` als fünftes Element. Die Strecke dorthin zählt als Luftlinie, wird gestrichelt gezeichnet und in der Fahrt mit Dauer und km genannt. Nachrechnen per Routing-Dienst wäre möglich, ist aber nicht beauftragt.
 - **Offene App wird bei Updates nicht neu geladen**, das würde eine laufende Fahrt unterbrechen. Darin unterscheidet sie sich vom Wäsche-Tool.
 
 ## Technische Entscheidungen (bereits geklärt)
