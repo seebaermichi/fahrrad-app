@@ -142,6 +142,21 @@ Wäsche-Tool lädt sich die offene App dabei **nicht** selbst neu, das würde ei
 unterbrechen. Die neue Version ist beim nächsten Start der App da. Die aktuelle Nummer steht
 unten in der Fahrtenliste.
 
+## Landing-Page
+
+Die Vorstellungsseite liegt in `site/` und gehört auf die Hauptdomain unter
+**https://michael-becker-berlin.de/fahrrad/** (Inhalt von `site/` in den Ordner `/fahrrad/`
+hochladen: `index.html` und die drei Icons). Sie ist eine einzelne HTML-Datei ohne Skripte und
+ohne fremde Server. Das Handy darauf ist mit HTML/CSS nachgebaut, kein Screenshot, und muss bei
+größeren Änderungen an der App von Hand angepasst werden.
+
+Die App selbst bleibt unter ihrer Adresse, die Landing-Page verlinkt nur. Die Fahrten hängen
+an der Adresse der App (siehe „Daten sichern“). Impressum und allgemeine Datenschutzerklärung
+sind die der Hauptdomain, dazu `public/datenschutz.html` für die App.
+
+Lokal ansehen: `python3 -m http.server 8766 -d site`. Die Footer-Links auf Impressum und
+Datenschutz sind relativ zur Hauptdomain und gehen lokal ins Leere.
+
 ## Entwicklung
 
 ```bash
