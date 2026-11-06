@@ -17,12 +17,7 @@
     <link rel="icon" href="icon-192.png" />
     <link rel="apple-touch-icon" href="icon-180.png" />
 
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-      crossorigin=""
-    />
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="style.css" />
 
     <!-- Theme vor dem ersten Zeichnen setzen, damit es nicht hell aufblitzt. -->
@@ -157,7 +152,26 @@
           <p class="empty" id="tours-empty" hidden>Noch keine Strecke mehrfach gefahren.</p>
         </div>
 
+        <section class="backup" aria-labelledby="backup-title">
+          <h2 class="section-title" id="backup-title">Daten sichern</h2>
+          <p class="hint">
+            Fahrten und Touren liegen nur auf diesem Gerät. Eine Sicherung enthält alles in einer
+            Datei, z.&nbsp;B. für „In Dateien sichern“. Beim Wiederherstellen kommen fehlende
+            Fahrten und Touren dazu, vorhandene bleiben unverändert.
+          </p>
+          <div class="detail-actions">
+            <button class="btn" id="btn-backup" type="button">Sicherung erstellen</button>
+            <button class="btn" id="btn-restore" type="button">Sicherung wiederherstellen</button>
+          </div>
+          <input id="restore-file" type="file" accept=".json,application/json" hidden />
+        </section>
+
         <p class="version" id="version"></p>
+        <!-- target="_blank": öffnet als Browser-Fenster über der App, eine laufende Fahrt bleibt erhalten -->
+        <p class="legal">
+          <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> ·
+          <a href="https://michael-becker-berlin.de/de/impressum.html" target="_blank" rel="noopener">Impressum</a>
+        </p>
       </div>
     </section>
 
@@ -240,11 +254,7 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script
-      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-      crossorigin=""
-    ></script>
+    <script src="vendor/leaflet/leaflet.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

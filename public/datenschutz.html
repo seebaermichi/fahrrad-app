@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Datenschutz · Fahrrad</title>
+    <meta name="description" content="Datenschutzhinweise zur Fahrrad-App" />
+    <link rel="icon" href="icon-192.png" />
+    <style>
+      :root {
+        --bg: #ffffff;
+        --surface: #f2f2f5;
+        --text: #0b0b0c;
+        --muted: #6b6b73;
+        --line: #e2e2e7;
+        --accent: #2563eb;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #000000;
+          --surface: #161618;
+          --text: #f5f5f7;
+          --muted: #9b9ba3;
+          --line: #2a2a2f;
+          --accent: #5b93ff;
+          color-scheme: dark;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
+        font-size: 17px;
+        line-height: 1.55;
+        -webkit-text-size-adjust: 100%;
+      }
+      main {
+        max-width: 680px;
+        margin: 0 auto;
+        padding: max(24px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom));
+      }
+      h1 {
+        font-size: 28px;
+        line-height: 1.2;
+        margin: 8px 0 16px;
+      }
+      h2 {
+        font-size: 19px;
+        margin: 32px 0 8px;
+      }
+      p,
+      ul {
+        margin: 0 0 12px;
+      }
+      ul {
+        padding-left: 20px;
+      }
+      a {
+        color: var(--accent);
+      }
+      .summary {
+        background: var(--surface);
+        border-radius: 14px;
+        padding: 16px 18px;
+        margin: 0 0 8px;
+      }
+      .summary ul {
+        margin: 0;
+      }
+      .muted,
+      footer {
+        color: var(--muted);
+        font-size: 15px;
+      }
+      footer {
+        margin-top: 40px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Datenschutz in der Fahrrad-App</h1>
+
+      <div class="summary">
+        <ul>
+          <li>Kein Konto, keine Cookies, keine Werbung, keine Analyse- oder Tracking-Werkzeuge.</li>
+          <li>Standort, Fahrten und Touren bleiben <strong>auf deinem Gerät</strong>. Sie werden nicht an uns oder an andere übertragen.</li>
+          <li>Übertragen wird nur, was technisch nötig ist: der Abruf der App von unserem Server und der Abruf der Kartenbilder von OpenStreetMap.</li>
+        </ul>
+      </div>
+
+      <p>
+        Diese Seite ergänzt die allgemeine
+        <a href="https://michael-becker-berlin.de/de/datenschutz.html">Datenschutzerklärung</a>.
+        Dort stehen auch deine Rechte (Auskunft, Löschung, Widerspruch, Beschwerde bei der
+        Aufsichtsbehörde).
+      </p>
+
+      <h2>Verantwortlich</h2>
+      <p>
+        Michael Becker<br />
+        Luise-Zietz-Str. 115<br />
+        12681 Berlin<br />
+        E-Mail: <a href="mailto:info@michael-becker-berlin.de">info@michael-becker-berlin.de</a>
+      </p>
+
+      <h2>Abruf der App</h2>
+      <p>
+        Die App wird bei ALL-INKL.COM – Neue Medien Münnich, Hauptstraße 68, 02742 Friedersdorf,
+        gehostet. Beim Abruf speichert der Server die üblichen Angaben in Log-Dateien:
+        IP-Adresse, Datum und Uhrzeit, abgerufene Datei, Referrer sowie Browser und
+        Betriebssystem. Das dient dem sicheren und fehlerfreien Betrieb (Art. 6 Abs. 1 lit. f
+        DSGVO). Mit dem Hoster besteht ein Vertrag über Auftragsverarbeitung. Einzelheiten
+        stehen in der allgemeinen Datenschutzerklärung.
+      </p>
+      <p>
+        Alles, was die App zum Laufen braucht, kommt von diesem Server. Es werden keine
+        Schriften, Skripte oder Bibliotheken von fremden Servern geladen.
+      </p>
+
+      <h2>Standort</h2>
+      <p>
+        Für Tempo, Distanz und Strecke braucht die App deinen Standort. Den gibt dein Browser erst
+        heraus, wenn du es erlaubst, und du kannst die Erlaubnis jederzeit in den Einstellungen
+        zurücknehmen (iPhone: Einstellungen → Datenschutz &amp; Sicherheit → Ortungsdienste).
+        Die App verarbeitet den Standort ausschließlich auf deinem Gerät. Er wird nicht an
+        unseren Server übertragen.
+      </p>
+
+      <h2>Speicherung auf deinem Gerät</h2>
+      <p>
+        Gespeicherte Fahrten (Strecke mit Zeit und Höhe, Distanz, Fahrzeit), benannte Touren und
+        die laufende Fahrt liegen im Speicher deines Browsers (IndexedDB). Dazu kommen ein paar
+        Einstellungen wie die gewählte Darstellung (localStorage). Das ist für die Funktion nötig,
+        die du nutzt (§ 25 Abs. 2 Nr. 2 TDDDG). Wir haben darauf keinen Zugriff.
+      </p>
+      <p>
+        Löschen kannst du einzelne Fahrten in der App. Alles zusammen löschst du, indem du die
+        Website-Daten im Browser entfernst oder die App vom Home-Bildschirm löschst.
+      </p>
+      <p>
+        <strong>GPX-Export und Sicherung</strong> erzeugen eine Datei auf deinem Gerät. Wohin du sie
+        speicherst oder teilst (z.&nbsp;B. iCloud, Komoot, Strava), entscheidest du selbst. Für
+        diese Dienste gelten deren Datenschutzbestimmungen.
+      </p>
+
+      <h2>Kartenbilder von OpenStreetMap</h2>
+      <p>
+        Die Karte besteht aus Bildern (Kacheln), die dein Browser direkt von den Servern der
+        OpenStreetMap Foundation lädt (St John’s Innovation Centre, Cowley Road, Cambridge, CB4
+        0WS, Vereinigtes Königreich). Dabei erfährt die OpenStreetMap Foundation deine
+        IP-Adresse, Angaben zum Browser und welchen Kartenausschnitt du lädst. Daraus lässt
+        sich grob ablesen, wo du gerade bist. Ohne diese Abrufe könnte die App keine Karte
+        zeigen (Art. 6 Abs. 1 lit. f DSGVO). Für das Vereinigte Königreich besteht ein
+        Angemessenheitsbeschluss der EU-Kommission.
+      </p>
+      <p>
+        Mehr dazu in der
+        <a href="https://osmfoundation.org/wiki/Privacy_Policy">Datenschutzerklärung der OpenStreetMap Foundation</a>.
+        Kartendaten © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>.
+      </p>
+
+      <footer>
+        <a href="https://michael-becker-berlin.de/de/impressum.html">Impressum</a> ·
+        <a href="https://michael-becker-berlin.de/de/datenschutz.html">Allgemeine Datenschutzerklärung</a>
+        <br />Stand: November 2026
+      </footer>
+    </main>
+  </body>
+</html>

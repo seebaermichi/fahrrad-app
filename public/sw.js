@@ -5,13 +5,18 @@
 // ändert sich diese Datei, der Browser installiert den neuen Service Worker und räumt den
 // alten Cache ab. Anders als beim Wäsche-Tool wird die offene App dabei NICHT neu geladen –
 // das würde eine laufende Fahrt unterbrechen. Die neue Version kommt beim nächsten Öffnen.
-const VERSION = '0.4.0'
+const VERSION = '0.5.0'
 const CACHE = `fahrrad-${VERSION}`
 
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png']
-const CDN = [
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+const SHELL = [
+  './',
+  'index.html',
+  'style.css',
+  'app.js',
+  'manifest.webmanifest',
+  'icon-192.png',
+  'vendor/leaflet/leaflet.css',
+  'vendor/leaflet/leaflet.js',
 ]
 
 self.addEventListener('install', (event) => {
@@ -19,13 +24,6 @@ self.addEventListener('install', (event) => {
     (async () => {
       const cache = await caches.open(CACHE)
       await cache.addAll(SHELL)
-      await Promise.all(
-        CDN.map((url) =>
-          fetch(url, { mode: 'cors', credentials: 'omit' })
-            .then((res) => res.ok && cache.put(url, res))
-            .catch(() => {}),
-        ),
-      )
       await self.skipWaiting()
     })().catch(() => self.skipWaiting()),
   )
@@ -46,25 +44,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
 
-  // Leaflet vom CDN: versioniert und unveränderlich → Cache zuerst.
-  if (CDN.includes(url.href)) {
-    event.respondWith(
-      caches.match(url.href).then(
-        (hit) =>
-          hit ??
-          fetch(request).then((res) => {
-            if (res.ok) {
-              const copy = res.clone()
-              caches.open(CACHE).then((cache) => cache.put(url.href, copy))
-            }
-            return res
-          }),
-      ),
-    )
-    return
-  }
-
-  // Alles andere Fremde (v. a. Kartenkacheln) nicht anfassen.
+  // Fremdes (Kartenkacheln) nicht anfassen.
   if (url.origin !== self.location.origin) return
 
   // Eigene Dateien: Netz zuerst, damit Updates sofort ankommen; Cache nur als Offline-Fallback.

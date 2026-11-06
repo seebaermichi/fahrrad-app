@@ -491,6 +491,24 @@ button {
   font-size: 12px;
 }
 
+.backup {
+  margin-top: 40px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.legal {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.legal a {
+  color: inherit;
+  padding: 8px 4px;
+}
+
 .detail-map {
   height: 42vh;
   margin: 16px 0;

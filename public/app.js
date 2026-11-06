@@ -1,7 +1,7 @@
 // Fahrrad-App – Tacho, Track und Fahrtenbuch. Vanilla JS ohne Build-Schritt.
 //
 // Bei jedem Release die Versionsnummer hier UND in sw.js hochzählen (siehe README).
-const APP_VERSION = '0.4.0'
+const APP_VERSION = '0.5.0'
 
 ;(() => {
   'use strict'
@@ -1445,24 +1445,31 @@ ${segs}
 `
   }
 
-  $('btn-gpx').addEventListener('click', async () => {
-    if (!detailRide) return
-    const d = new Date(detailRide.start)
-    const pad = (n) => String(n).padStart(2, '0')
-    const filename = `radfahrt-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.gpx`
-    const gpx = buildGpx(detailRide, detailTrack)
-
-    // iPhone: Teilen-Menü („In Dateien sichern“, Komoot, Strava …). Sonst klassischer Download.
-    const file = new File([gpx], filename, { type: 'application/gpx+xml' })
+  /** iPhone: Teilen-Menü („In Dateien sichern“, Komoot, Strava …). Sonst klassischer Download. */
+  async function shareFile(text, filename, type, retried = false) {
+    const file = new File([text], filename, { type })
     if (navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: filename })
-        return
+        return true
       } catch (err) {
-        if (err.name === 'AbortError') return
+        if (err.name === 'AbortError') return false
+        // Safari öffnet das Teilen-Menü nur kurz nach einem Tipp. Dauerte das Zusammenstellen
+        // zu lange (große Sicherung), holt der Tipp im Dialog die Berührung nach.
+        if (err.name === 'NotAllowedError' && !retried) {
+          const choice = await ask({
+            title: 'Datei ist bereit',
+            text: filename,
+            buttons: [
+              { label: 'Teilen', value: 'share', kind: 'primary' },
+              { label: 'Abbrechen', value: 'cancel' },
+            ],
+          })
+          return choice === 'share' && shareFile(text, filename, type, true)
+        }
       }
     }
-    const url = URL.createObjectURL(new Blob([gpx], { type: 'application/gpx+xml' }))
+    const url = URL.createObjectURL(file)
     const a = document.createElement('a')
     a.href = url
     a.download = filename
@@ -1470,6 +1477,129 @@ ${segs}
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 10000)
+    return true
+  }
+
+  const pad = (n) => String(n).padStart(2, '0')
+  const fileDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+  $('btn-gpx').addEventListener('click', () => {
+    if (!detailRide) return
+    const d = new Date(detailRide.start)
+    const filename = `radfahrt-${fileDate(d)}-${pad(d.getHours())}${pad(d.getMinutes())}.gpx`
+    shareFile(buildGpx(detailRide, detailTrack), filename, 'application/gpx+xml')
+  })
+
+  // --- Sicherung: alle Fahrten und Touren in einer Datei ------------------------------
+  //
+  // Die Daten liegen in IndexedDB und gehören fest zu dieser Adresse (Origin). Bei neuem Handy,
+  // geleertem Safari-Speicher oder einem Umzug der App auf eine andere Domain sind sie sonst
+  // weg. Die Sicherung ist eine JSON-Datei; Wiederherstellen ergänzt nur, es überschreibt und
+  // löscht nichts. Die gerade laufende Fahrt (Store `state`) gehört nicht dazu.
+
+  const BACKUP_FORMAT = 1
+
+  async function buildBackup() {
+    const [rides, tours] = await Promise.all([db.getAll('rides'), db.getAll('tours')])
+    const tracks = {}
+    for (const r of rides) tracks[r.id] = (await db.get('tracks', r.id)) ?? []
+    return { app: 'fahrrad', format: BACKUP_FORMAT, version: APP_VERSION, created: Date.now(), rides, tracks, tours }
+  }
+
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v)
+  const isPoint = (p) => Array.isArray(p) && isNum(p[0]) && isNum(p[1]) && isNum(p[2])
+  const isTrack = (t) => Array.isArray(t) && t.every((s) => Array.isArray(s) && s.every(isPoint))
+  const isRide = (r) => r && isNum(r.id) && isNum(r.start) && isNum(r.distance) && isNum(r.movingMs)
+  const isTour = (t) => t && isNum(t.id) && typeof t.name === 'string' && Array.isArray(t.from) && Array.isArray(t.to)
+
+  /** Prüft eine eingelesene Sicherung. Ergibt eine Fehlermeldung oder null. */
+  function backupProblem(data) {
+    if (data?.app !== 'fahrrad' || !Array.isArray(data.rides) || !Array.isArray(data.tours) || typeof data.tracks !== 'object')
+      return 'Das ist keine Sicherung dieser App.'
+    if (!isNum(data.format) || data.format > BACKUP_FORMAT)
+      return 'Die Sicherung stammt aus einer neueren Version der App. Bitte die App zuerst aktualisieren.'
+    if (!data.rides.every((r) => isRide(r) && isTrack(data.tracks[r.id])) || !data.tours.every(isTour))
+      return 'Die Datei ist beschädigt oder unvollständig.'
+    return null
+  }
+
+  $('btn-backup').addEventListener('click', async () => {
+    try {
+      const backup = await buildBackup()
+      if (!backup.rides.length && !backup.tours.length) {
+        toast('Noch nichts zu sichern')
+        return
+      }
+      const filename = `fahrrad-sicherung-${fileDate(new Date())}.json`
+      const shared = await shareFile(JSON.stringify(backup), filename, 'application/json')
+      if (shared) toast(`${plural(backup.rides.length, 'Fahrt', 'Fahrten')} gesichert`)
+    } catch (err) {
+      console.error(err)
+      toast('Sicherung fehlgeschlagen')
+    }
+  })
+
+  $('btn-restore').addEventListener('click', () => $('restore-file').click())
+
+  $('restore-file').addEventListener('change', async (event) => {
+    const input = event.target
+    const file = input.files?.[0]
+    input.value = '' // dieselbe Datei soll sich erneut auswählen lassen
+    if (!file) return
+
+    let data
+    try {
+      data = JSON.parse(await file.text())
+    } catch {
+      data = null
+    }
+    const problem = backupProblem(data)
+    if (problem) {
+      await ask({ title: 'Wiederherstellen nicht möglich', text: problem, buttons: [{ label: 'OK', value: 'ok', kind: 'primary' }] })
+      return
+    }
+
+    try {
+      const [rides, tours] = await Promise.all([db.getAll('rides'), db.getAll('tours')])
+      const haveRides = new Set(rides.map((r) => r.id))
+      const haveTours = new Set(tours.map((t) => t.id))
+      const newRides = data.rides.filter((r) => !haveRides.has(r.id))
+      const newTours = data.tours.filter((t) => !haveTours.has(t.id))
+      const known = data.rides.length - newRides.length
+
+      if (!newRides.length && !newTours.length) {
+        toast('Alles schon vorhanden')
+        return
+      }
+
+      const created = isNum(data.created) ? ` vom ${fmtDate.format(data.created)}` : ''
+      const parts = [newRides.length && plural(newRides.length, 'Fahrt', 'Fahrten'), newTours.length && plural(newTours.length, 'benannte Tour', 'benannte Touren')]
+      const choice = await ask({
+        title: 'Sicherung wiederherstellen?',
+        text:
+          `Die Sicherung${created} bringt ${parts.filter(Boolean).join(' und ')} neu dazu.` +
+          (known ? ` ${plural(known, 'Fahrt ist', 'Fahrten sind')} schon vorhanden und ${known === 1 ? 'bleibt' : 'bleiben'} unverändert.` : '') +
+          ' Es wird nichts gelöscht.',
+        buttons: [
+          { label: 'Wiederherstellen', value: 'restore', kind: 'primary' },
+          { label: 'Abbrechen', value: 'cancel' },
+        ],
+      })
+      if (choice !== 'restore') return
+
+      // Track vor der Zusammenfassung schreiben: bricht es mittendrin ab, gibt es keine Fahrt
+      // ohne Punkte, und ein erneutes Wiederherstellen holt den Rest nach.
+      for (const r of newRides) {
+        await db.put('tracks', data.tracks[r.id], r.id)
+        await db.put('rides', r)
+      }
+      for (const t of newTours) await db.put('tours', t)
+      await refreshBook()
+      toast(`${parts.filter(Boolean).join(' und ')} wiederhergestellt`)
+    } catch (err) {
+      console.error(err)
+      toast('Wiederherstellen fehlgeschlagen')
+    }
   })
 
   // --- Dialog & Toast -----------------------------------------------------------------

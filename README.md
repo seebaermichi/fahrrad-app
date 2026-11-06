@@ -40,6 +40,9 @@ dem Gerät gespeichert und lassen sich als GPX-Datei exportieren (Komoot, Strava
      kürzeste). **Benennen** gibt ihr einen Namen wie „Arbeit“. Spätere Fahrten mit demselben
      Start und Ziel landen automatisch darin.
 
+   Unten im Fahrtenbuch stehen **Daten sichern** (siehe unten), die Versionsnummer und die Links
+   zu Datenschutz und Impressum.
+
 Das Halbkreis-Symbol schaltet die Darstellung um: automatisch → hell → dunkel. In praller Sonne
 ist „hell“ meist besser lesbar.
 
@@ -58,9 +61,15 @@ Wer die Karte verschiebt, schaltet das Nachführen ab; **Folgen** unten rechts s
 - **Fahrzeit** zählt die Zeit ohne Pausen, Ø-Tempo = Distanz / Fahrzeit. Eine automatische
   Pause gibt es bewusst nicht: Stehzeit an der Ampel gehört zur Fahrt und zählt mit. Später
   ggf. als Einstellung.
-- Die Fahrten liegen nur auf diesem iPhone (IndexedDB). Wer die Website-Daten in Safari
-  löscht oder die App vom Home-Bildschirm entfernt, löscht sie mit. Wichtige Fahrten deshalb
-  als GPX sichern.
+- Die Fahrten liegen nur auf diesem iPhone (IndexedDB), und zwar fest an der Adresse der App.
+  Wer die Website-Daten in Safari löscht oder die App vom Home-Bildschirm entfernt, löscht sie
+  mit. Die App auf dem Home-Bildschirm hat außerdem einen eigenen Speicher, getrennt von Safari.
+- **Daten sichern:** Im Fahrtenbuch unten erzeugt **Sicherung erstellen** eine JSON-Datei mit
+  allen Fahrten und benannten Touren (Teilen-Menü → „In Dateien sichern“). **Sicherung
+  wiederherstellen** liest sie wieder ein und ergänzt nur: Fahrten und Touren, die es schon
+  gibt, bleiben unverändert, gelöscht wird nichts. Die gerade laufende Fahrt gehört nicht dazu.
+  So kommen die Daten auf ein neues iPhone oder bei einem Umzug der App auf eine neue Adresse
+  mit: alte Adresse öffnen, sichern, neue Adresse öffnen, wiederherstellen.
 - Die Karte braucht Internet (OpenStreetMap). Die App selbst startet auch offline.
 
 ### Akku und Stromsparmodus
@@ -110,6 +119,8 @@ Hochgeladen wird **der Inhalt von `public/`**:
 
 ```
 index.html  app.js  style.css
+datenschutz.html         Datenschutzhinweise der App
+vendor/leaflet/          Leaflet 1.9.4 (JS, CSS, Bilder, Lizenz)
 sw.js                    Service Worker (App offline startbar)
 manifest.webmanifest
 icon-180.png  icon-192.png  icon-512.png
@@ -145,9 +156,10 @@ Icons neu erzeugen (Node, ohne Abhängigkeiten): `node scripts/make-icon.mjs`
 
 ## Technik
 
-Vanilla JS, HTML und CSS ohne Build. [Leaflet](https://leafletjs.com) 1.9.4 kommt per CDN (mit
-Subresource Integrity) und wird vom Service Worker für den Offline-Start gecacht.
-Kartendaten © OpenStreetMap-Mitwirkende.
+Vanilla JS, HTML und CSS ohne Build. [Leaflet](https://leafletjs.com) 1.9.4 liegt seit Version
+0.5.0 selbst gehostet in `public/vendor/leaflet/` (unverändert aus dem npm-Paket, gleiche
+Prüfsummen wie vorher auf unpkg). So lädt die App nichts mehr von fremden Servern außer den
+Kartenkacheln, das hält die Datenschutzhinweise kurz. Kartendaten © OpenStreetMap-Mitwirkende.
 
 - **Geschwindigkeit:** `coords.speed` vom GPS, sonst aus den letzten beiden Fixes berechnet.
   Nur aus Fixes mit Genauigkeit bis 25 m. Werte, die eine Beschleunigung über 3 m/s² bedeuten
@@ -164,4 +176,7 @@ Kartendaten © OpenStreetMap-Mitwirkende.
   Höhenmetern), `tracks` (Punkte), `state` (laufende Fahrt) und `tours` (benannte Touren).
   Fahrten von vor Version 0.3.0 bekommen Start, Ziel und Höhenmeter beim ersten Öffnen des
   Fahrtenbuchs aus ihrem Track nachgetragen.
+- **Sicherung:** JSON mit `app: "fahrrad"`, `format: 1`, `rides`, `tracks` (Punkte je Fahrt-ID)
+  und `tours`. Beim Einlesen geprüft; eine Sicherung mit höherem `format` lehnt eine ältere App
+  ab. Fahrt-IDs sind die Startzeit in ms, darüber wird beim Ergänzen abgeglichen.
 - **Wake Lock** wird bei Start/Weiter angefordert und nach jedem Zurückkehren in die App erneuert.
