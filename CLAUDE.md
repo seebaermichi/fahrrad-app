@@ -13,7 +13,7 @@ Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Stufe 1 (
 
 ## Stand und getroffene Entscheidungen
 
-- **Code:** Alles Ausgelieferte liegt in `public/` (Vanilla JS, kein Build). Die Icons erzeugt `scripts/make-icon.mjs`.
+- **Code:** Alles Ausgelieferte liegt in `public/` (Vanilla JS, kein Build, Leaflet in `public/vendor/`). Die Icons erzeugt `scripts/make-icon.mjs`.
 - **Hosting** wie beim Wäsche-Tool (`../waesche-tool`): all-inkl Shared Hosting, Inhalt von `public/` per FTP ins Verzeichnis `/fahrrad.michael-becker-berlin.de/`. Das DNS liegt nicht bei all-inkl, sondern bei Servivum (CNAME `fahrrad` → `w019f654.kasserver.com`). HTTPS kommt über Let's Encrypt im KAS. Der Nutzer lädt selbst hoch, Claude prüft danach per `curl`, ob die Dateien auf dem Server identisch sind.
 - **Release:** Versionsnummer in `public/app.js` (`APP_VERSION`) **und** `public/sw.js` (`VERSION`) gleich hochzählen. Commit-Stil: „Version X.Y.Z: …“.
 - **Start per Overlay:** Beim Öffnen erscheint „Bereit zur Fahrt?“, ein Tipp startet die Fahrt und den Wake Lock. iOS erlaubt den Wake Lock nur nach einer Berührung. Eine automatische Erkennung des Losfahrens per Tempo will der Nutzer ausdrücklich **nicht**.
@@ -21,6 +21,8 @@ Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Stufe 1 (
 - **Fahrtenbuch (0.3.0):** Reiter Fahrten / Statistik (Tag, Woche, Monat) / Touren. Höhenmeter aus GPS-Höhe, geglättet. Touren = gleicher Start und gleiches Ziel je ≤ 100 m (50 m verworfen, weil das GPS beim Start oft 20–30 m danebenliegt). Anderer Weg zwischen A und B ist ausdrücklich gewollt (Vergleich, welcher Weg schneller war). Touren lassen sich benennen.
 - **Taschen-Modus (0.4.0):** Wunsch der Tochter (älteres iPhone, vermutlich 12): Handy in der Tasche. Display sperren geht nicht (iOS stoppt das GPS), deshalb bleibt das Display an und zeigt Schwarz, Karte pausiert. Entsperren durch 3 s Halten aufs Schloss (ausdrücklich 3 s gewünscht).
 - **Lücken ohne GPS (0.4.0):** Ab 15 s ohne brauchbaren Fix und 50 m Abstand bekommt der Trackpunkt eine `1` als fünftes Element. Die Strecke dorthin zählt als Luftlinie, wird gestrichelt gezeichnet und in der Fahrt mit Dauer und km genannt. Nachrechnen per Routing-Dienst wäre möglich, ist aber nicht beauftragt.
+- **Sicherung (0.5.0):** Daten hängen am Origin, ein Domainwechsel der App würde sie „verlieren“. Deshalb JSON-Sicherung/Wiederherstellung im Fahrtenbuch, Wiederherstellen ergänzt nur (nichts überschreiben, nichts löschen). Die App soll unter ihrer Adresse bleiben, eine Landing-Page verlinkt nur auf sie.
+- **Rechtliches (0.5.0):** Impressum = Link auf `michael-becker-berlin.de/de/impressum.html`. Eigene `public/datenschutz.html` für die App (Hosting, Standort nur lokal, OSM-Kacheln), verweist für Betroffenenrechte auf die allgemeine Erklärung. Leaflet selbst gehostet, damit außer OSM kein Drittanbieter bleibt. Links aus der App mit `target="_blank"`, damit eine laufende Fahrt nicht weg-navigiert wird.
 - **Offene App wird bei Updates nicht neu geladen**, das würde eine laufende Fahrt unterbrechen. Darin unterscheidet sie sich vom Wäsche-Tool.
 
 ## Technische Entscheidungen (bereits geklärt)
