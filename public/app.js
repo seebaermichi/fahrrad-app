@@ -1,7 +1,7 @@
 // Fahrrad-App – Tacho, Track und Fahrtenbuch. Vanilla JS ohne Build-Schritt.
 //
 // Bei jedem Release die Versionsnummer hier UND in sw.js hochzählen (siehe README).
-const APP_VERSION = '0.5.0'
+const APP_VERSION = '0.5.1'
 
 ;(() => {
   'use strict'
@@ -239,11 +239,68 @@ const APP_VERSION = '0.5.0'
     return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()
   }
 
+  // Leaflet fordert eine Kachel, die einmal nicht geladen hat, nie wieder an: Sie gilt als fertig
+  // und bleibt leer, bis man weit genug weg ist. Unterwegs reicht dafür ein kurzer Funkaussetzer
+  // (Zellwechsel, App kommt aus dem Hintergrund), und die Karte bleibt trotz vollem Empfang grau.
+  // Deshalb fehlgeschlagene Kacheln mit wachsendem Abstand erneut laden, und sofort, sobald das
+  // Netz zurück ist oder die App wieder in den Vordergrund kommt.
+  const TILE_RETRY_MS = [1000, 3000, 10000, 30000]
+  const tileLayers = new Set()
+
+  function addTiles(target) {
+    const layer = L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(target)
+    layer.failed = new Map() // <img> → { url, tries, timer }
+    layer.on('tileerror', ({ tile }) => {
+      const entry = layer.failed.get(tile) ?? { url: tile.src, tries: 0, timer: null }
+      layer.failed.set(tile, entry)
+      clearTimeout(entry.timer)
+      const delay = TILE_RETRY_MS[Math.min(entry.tries, TILE_RETRY_MS.length - 1)]
+      entry.timer = setTimeout(() => retryTile(layer, tile), delay)
+    })
+    layer.on('tileload', ({ tile }) => {
+      clearTimeout(layer.failed.get(tile)?.timer)
+      layer.failed.delete(tile)
+    })
+    layer.on('tileunload', ({ tile }) => {
+      clearTimeout(layer.failed.get(tile)?.timer)
+      layer.failed.delete(tile)
+    })
+    layer.on('remove', () => {
+      for (const entry of layer.failed.values()) clearTimeout(entry.timer)
+      layer.failed.clear()
+      tileLayers.delete(layer)
+    })
+    tileLayers.add(layer)
+    return layer
+  }
+
+  function retryTile(layer, tile) {
+    const entry = layer.failed.get(tile)
+    if (!entry || !tile.isConnected) return
+    clearTimeout(entry.timer)
+    entry.tries++
+    // Safari lädt nicht neu, wenn man dieselbe Adresse noch einmal setzt. Erst entfernen, dann
+    // im nächsten Takt wieder setzen – das löst einen echten neuen Abruf aus.
+    tile.removeAttribute('src')
+    setTimeout(() => {
+      if (layer.failed.get(tile) === entry) tile.src = entry.url
+    }, 0)
+  }
+
+  function retryFailedTiles() {
+    for (const layer of tileLayers) for (const tile of [...layer.failed.keys()]) retryTile(layer, tile)
+  }
+
+  window.addEventListener('online', retryFailedTiles)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') retryFailedTiles()
+  })
+
   const map = L.map('map', { zoomControl: false, attributionControl: true }).setView(
     [51.1657, 10.4515], // Mitte Deutschlands, bis der erste Fix kommt
     6,
   )
-  L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map)
+  addTiles(map)
   map.attributionControl.setPrefix(false)
 
   const trackLayer = L.layerGroup().addTo(map)
@@ -1290,7 +1347,7 @@ const APP_VERSION = '0.5.0'
     requestAnimationFrame(() => {
       tourMap?.remove()
       tourMap = L.map('tour-map', { zoomControl: false })
-      L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(tourMap)
+      addTiles(tourMap)
       tourMap.attributionControl.setPrefix(false)
       const bounds = L.latLngBounds([])
       for (const track of tracks) {
@@ -1380,7 +1437,7 @@ const APP_VERSION = '0.5.0'
     requestAnimationFrame(() => {
       detailMap?.remove()
       detailMap = L.map('detail-map', { zoomControl: false })
-      L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(detailMap)
+      addTiles(detailMap)
       detailMap.attributionControl.setPrefix(false)
       const segments = detailTrack.filter((s) => s.length)
       if (segments.length) {
