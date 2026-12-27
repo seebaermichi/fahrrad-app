@@ -154,6 +154,8 @@ Wer die App unter eigener Adresse veröffentlicht, ersetzt die Angaben des Autor
    und `VERSION` oben in `public/sw.js`.
 2. Änderungen in `CHANGELOG.md` festhalten.
 3. Auf `main` pushen, der Rest läuft automatisch (siehe unten).
+4. Tag `vX.Y.Z` auf den Commit setzen und pushen, dazu ein GitHub-Release mit dem Text aus dem
+   Changelog anlegen.
 
 Durch die neue `sw.js` installiert der Browser den neuen Service Worker. Anders als beim
 Wäsche-Tool lädt sich die offene App dabei **nicht** selbst neu, das würde eine laufende Fahrt

@@ -1,7 +1,7 @@
 // Fahrrad-App – Tacho, Track und Fahrtenbuch. Vanilla JS ohne Build-Schritt.
 //
 // Bei jedem Release die Versionsnummer hier UND in sw.js hochzählen (siehe README).
-const APP_VERSION = '0.5.2'
+const APP_VERSION = '0.5.3'
 
 ;(() => {
   'use strict'

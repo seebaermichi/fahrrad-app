@@ -15,8 +15,8 @@ Die App wird mit Claude Code entwickelt. Stufe 1 (MVP) ist umgesetzt und live un
 
 - **Code:** Alles Ausgelieferte liegt in `public/` (Vanilla JS, kein Build, Leaflet in `public/vendor/`). Die Icons erzeugt `scripts/make-icon.mjs`.
 - **Hosting:** statische Dateien, der Inhalt von `public/`, auf Shared Hosting. Upload automatisch bei Push auf `main` per GitHub Actions (`.github/workflows/deploy.yml`), danach prüft Claude per `curl`, ob die Dateien auf dem Server identisch sind. Der Workflow löscht nichts und lässt die `.htaccess` nach der ersten Installation unberührt.
-- **Release:** Versionsnummer in `public/app.js` (`APP_VERSION`) **und** `public/sw.js` (`VERSION`) gleich hochzählen, Änderungen in `CHANGELOG.md` eintragen. Commit-Stil: „Version X.Y.Z: …“.
-- **Open Source:** Das Repo ist für die Veröffentlichung unter MIT vorbereitet. Keine privaten Angaben (Server, Familie, interne Pläne) in Dateien oder Commits schreiben.
+- **Release:** Versionsnummer in `public/app.js` (`APP_VERSION`) **und** `public/sw.js` (`VERSION`) gleich hochzählen, Änderungen in `CHANGELOG.md` eintragen. Commit-Stil: „Version X.Y.Z: …“. Danach Tag `vX.Y.Z` und GitHub-Release anlegen.
+- **Open Source:** Das Repo ist seit 0.5.3 öffentlich (MIT). Keine privaten Angaben (Server, Familie, interne Pläne) in Dateien oder Commits schreiben.
 - **Start per Overlay:** Beim Öffnen erscheint „Bereit zur Fahrt?“, ein Tipp startet die Fahrt und den Wake Lock. iOS erlaubt den Wake Lock nur nach einer Berührung. Eine automatische Erkennung des Losfahrens per Tempo will der Nutzer ausdrücklich **nicht**.
 - **Wake Lock im Stromsparmodus:** funktioniert auf dem iPhone 16, das Display bleibt trotz der festen 30-Sekunden-Sperre von iOS an (vom Nutzer im Dezember 2026 bestätigt).
 - **Keine Auto-Pause:** Stehzeit an der Ampel zählt bewusst zu Fahrzeit und Ø-Tempo. Höchstens später als abschaltbare Einstellung, Standard „aus“.

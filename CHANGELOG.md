@@ -2,6 +2,11 @@
 
 Die laufende Version steht in der App unten im Fahrtenbuch.
 
+## 0.5.3 – 2026-12-27
+
+- Die App ist jetzt Open Source unter der MIT-Lizenz. An der Bedienung ändert sich nichts.
+- Link zum Quellcode auf der Vorstellungsseite.
+
 ## 0.5.2 – 2026-12-27
 
 - Vorstellungsseite unter `/ueber/`.
