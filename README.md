@@ -136,12 +136,30 @@ ein Unterordner statt Subdomain geht also auch.
 
 1. Versionsnummer an **zwei** Stellen gleich hochzählen: `APP_VERSION` oben in `public/app.js`
    und `VERSION` oben in `public/sw.js`.
-2. Geänderte Dateien hochladen.
+2. Auf `main` pushen, der Rest läuft automatisch (siehe unten).
 
 Durch die neue `sw.js` installiert der Browser den neuen Service Worker. Anders als beim
 Wäsche-Tool lädt sich die offene App dabei **nicht** selbst neu, das würde eine laufende Fahrt
 unterbrechen. Die neue Version ist beim nächsten Start der App da. Die aktuelle Nummer steht
 unten in der Fahrtenliste.
+
+### Automatisch hochladen (GitHub Actions)
+
+`.github/workflows/deploy.yml` lädt `public/` bei jedem Push auf `main` per FTPS hoch, wie beim
+Wäsche-Tool und mit demselben FTP-Zugang. Er landet auf dem Server in `/apps/`, die App liegt
+dort in **`/apps/fahrrad-app/`**. Dieser Ordner ist im Workflow fest eingetragen.
+
+Einzutragen unter *Settings → Secrets and variables → Actions*: `FTP_HOST`, `FTP_USER` und
+`FTP_PASS`, gleiche Werte wie beim Wäsche-Tool. Ohne Secrets wird nichts hochgeladen.
+
+Unter *Actions → Deploy → Run workflow* gibt es zwei Schalter:
+
+- **Nur anzeigen:** Probelauf ohne Upload.
+- **Erste Installation:** legt den Ordner an und lädt auch die `.htaccess` hoch. Ohne diesen
+  Schalter lädt der Workflow nur in einen Ordner, in dem die Fahrrad-App schon liegt.
+
+Der Workflow löscht nichts. Entfernte Dateien und Änderungen an der `.htaccess` also von Hand
+auf dem Server nachziehen.
 
 ## Landing-Page
 

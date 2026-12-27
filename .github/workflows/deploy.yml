@@ -1,0 +1,124 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Nur anzeigen, was hochgeladen würde
+        type: boolean
+        default: false
+      first_install:
+        description: Erste Installation (Ordner anlegen, .htaccess mit hochladen)
+        type: boolean
+        default: false
+
+# Nie zwei Uploads gleichzeitig.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      # Gleicher FTP-Zugang wie beim Wäsche-Tool, er landet auf dem Server in /apps/.
+      FTP_HOST: ${{ secrets.FTP_HOST }}
+      FTP_USER: ${{ secrets.FTP_USER }}
+      # lftp liest das Passwort von hier (open --env-password).
+      LFTP_PASSWORD: ${{ secrets.FTP_PASS }}
+      # Fest eingetragen, damit nie versehentlich der Ordner einer anderen App getroffen wird.
+      REMOTE_DIR: fahrrad-app
+      DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+      FIRST_INSTALL: ${{ inputs.first_install && '1' || '' }}
+    steps:
+      # Ohne Secrets wird nichts hochgeladen. Fehlen nur einzelne, bricht der Lauf ab.
+      - name: Secrets prüfen
+        id: secrets
+        run: |
+          missing=()
+          for name in FTP_HOST FTP_USER LFTP_PASSWORD; do
+            [ -n "${!name}" ] || missing+=("${name/LFTP_PASSWORD/FTP_PASS}")
+          done
+          if [ ${#missing[@]} -eq 3 ]; then
+            echo "::warning::Keine Secrets hinterlegt, der Upload wird übersprungen."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Es fehlen Secrets: ${missing[*]}"
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Dateien prüfen
+        run: |
+          node --check public/app.js
+          node --check public/sw.js
+          app=$(sed -n "s/^const APP_VERSION = '\(.*\)'.*/\1/p" public/app.js)
+          sw=$(sed -n "s/^const VERSION = '\(.*\)'.*/\1/p" public/sw.js)
+          echo "app.js: $app, sw.js: $sw"
+          if [ -z "$app" ] || [ "$app" != "$sw" ]; then
+            echo "::error::Versionsnummern in app.js und sw.js sind verschieden."
+            exit 1
+          fi
+
+      - name: lftp installieren
+        if: steps.secrets.outputs.ready == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      # Kein --delete, es wird nie etwas auf dem Server gelöscht. sw.js kommt zuletzt, denn sie
+      # löst das Update in der installierten App aus. Die .htaccess geht nur bei der ersten
+      # Installation mit, später kann dort auch ein Verzeichnisschutz des Hosters stehen.
+      - name: Hochladen per FTPS
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          connect="
+            set net:timeout 60;
+            set net:max-retries 3;
+            set cmd:fail-exit true;
+            set ftp:passive-mode true;
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ssl:verify-certificate true;
+            open --env-password -u \"$FTP_USER\" \"$FTP_HOST\";
+          "
+
+          if [ -n "$FIRST_INSTALL" ] && [ -n "$DRY_RUN" ]; then
+            echo "Ordner, in denen der FTP-Zugang landet:"
+            lftp -c "$connect cls -1; bye"
+            echo "Nach $REMOTE_DIR/ kämen:"
+            (cd public && find . -type f | sort)
+            exit 0
+          fi
+
+          if [ -n "$FIRST_INSTALL" ]; then
+            prepare="mkdir -p -f $REMOTE_DIR;"
+            exclude="--exclude-glob sw.js"
+          else
+            # Nur in einen Ordner hochladen, in dem die Fahrrad-App schon liegt.
+            lftp -c "$connect cd $REMOTE_DIR; get sw.js -o \"$RUNNER_TEMP/sw.js\"; bye"
+            grep -qF 'fahrrad-${VERSION}' "$RUNNER_TEMP/sw.js"
+            prepare=""
+            exclude="--exclude-glob sw.js --exclude-glob .htaccess"
+          fi
+
+          if [ -n "$DRY_RUN" ]; then
+            dry="--dry-run"; put_sw="echo Probelauf: sw.js käme zuletzt"
+          else
+            dry=""; put_sw="put public/sw.js -o sw.js"
+          fi
+
+          lftp -c "
+            $connect
+            $prepare
+            cd $REMOTE_DIR;
+            mirror --reverse --no-perms --verbose $dry $exclude public/ ./;
+            $put_sw;
+            bye
+          "
