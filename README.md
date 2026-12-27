@@ -4,6 +4,10 @@ Tacho und Track fürs Fahrrad, als Web-App für das iPhone am Lenker. Sie zeigt 
 Distanz, Fahrzeit und Ø-Tempo, dazu die gefahrene Strecke auf einer Karte. Fahrten werden auf
 dem Gerät gespeichert und lassen sich als GPX-Datei exportieren (Komoot, Strava, …).
 
+**[App öffnen](https://fahrrad.michael-becker-berlin.de)** ·
+[Vorstellung](https://fahrrad.michael-becker-berlin.de/ueber/) ·
+[Änderungen](CHANGELOG.md) · [Mitmachen](CONTRIBUTING.md)
+
 ## Bedienung
 
 1. Seite in Safari öffnen → Teilen → **Zum Home-Bildschirm** → App von dort starten.
@@ -110,7 +114,7 @@ Den Akkustand kann die App nicht anzeigen, Safari gibt ihn Web-Apps nicht heraus
 
 ## Hosting
 
-Wie beim Wäsche-Tool: statische Dateien per FTP ins Doc-Root einer (Sub-)Domain, z. B.
+Wie beim [Wäsche-Tool](https://github.com/seebaermichi/waesche-tool): statische Dateien per FTP ins Doc-Root einer (Sub-)Domain, z. B.
 `fahrrad.deine-domain.de`. **HTTPS ist Pflicht**, sonst gibt Safari keinen Standort heraus.
 Es gibt keinen Build-Schritt, kein Backend und keine Geheimnisse.
 
@@ -131,11 +135,25 @@ Die `.htaccess` nicht vergessen, viele FTP-Programme blenden Dateien mit Punkt a
 Ohne sie zeigt Safari nach einem Update tagelang die alte Version. Die Pfade sind relativ,
 ein Unterordner statt Subdomain geht also auch.
 
+### Selbst betreiben: vorher anpassen
+
+Wer die App unter eigener Adresse veröffentlicht, ersetzt die Angaben des Autors durch eigene:
+
+- **Impressum und Datenschutz:** `public/datenschutz.html` (Verantwortlicher, E-Mail, Hoster,
+  Links) sowie die Links in `public/index.html` und `public/ueber/index.html`.
+- **Landing-Page:** Adressen (`canonical`, `og:url`, `og:image`), angezeigte Adresse und Name in
+  `public/ueber/index.html`, oder den Ordner samt den Links darauf weglassen.
+- **Kartenkacheln:** Sie kommen vom Server der OpenStreetMap Foundation. Dafür gilt deren
+  [Tile Usage Policy](https://operations.osmfoundation.org/policies/tiles/). Für viele Nutzer
+  einen anderen Anbieter eintragen (`TILE_URL` und `TILE_ATTRIBUTION` in `public/app.js`) und die
+  Datenschutzhinweise anpassen.
+
 ### Update veröffentlichen
 
 1. Versionsnummer an **zwei** Stellen gleich hochzählen: `APP_VERSION` oben in `public/app.js`
    und `VERSION` oben in `public/sw.js`.
-2. Auf `main` pushen, der Rest läuft automatisch (siehe unten).
+2. Änderungen in `CHANGELOG.md` festhalten.
+3. Auf `main` pushen, der Rest läuft automatisch (siehe unten).
 
 Durch die neue `sw.js` installiert der Browser den neuen Service Worker. Anders als beim
 Wäsche-Tool lädt sich die offene App dabei **nicht** selbst neu, das würde eine laufende Fahrt
@@ -149,7 +167,7 @@ Wäsche-Tool und mit demselben FTP-Zugang. Er landet auf dem Server in `/apps/`,
 dort in **`/apps/fahrrad-app/`**. Dieser Ordner ist im Workflow fest eingetragen.
 
 Einzutragen unter *Settings → Secrets and variables → Actions*: `FTP_HOST`, `FTP_USER` und
-`FTP_PASS`, gleiche Werte wie beim Wäsche-Tool. Ohne Secrets wird nichts hochgeladen.
+`FTP_PASS`. Ohne Secrets (etwa in einem Fork) wird nichts hochgeladen.
 
 Unter *Actions → Deploy → Run workflow* gibt es zwei Schalter:
 
@@ -213,3 +231,14 @@ Kartenkacheln, das hält die Datenschutzhinweise kurz. Kartendaten © OpenStreet
   und `tours`. Beim Einlesen geprüft; eine Sicherung mit höherem `format` lehnt eine ältere App
   ab. Fahrt-IDs sind die Startzeit in ms, darüber wird beim Ergänzen abgeglichen.
 - **Wake Lock** wird bei Start/Weiter angefordert und nach jedem Zurückkehren in die App erneuert.
+
+## Lizenz
+
+[MIT](LICENSE) © Michael Becker
+
+Enthalten bzw. genutzt, mit eigenen Lizenzen:
+
+- [Leaflet](https://leafletjs.com) 1.9.4, BSD-2-Clause, siehe
+  [`public/vendor/leaflet/LICENSE.txt`](public/vendor/leaflet/LICENSE.txt)
+- Kartendaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL. Sie
+  werden beim Benutzen geladen und liegen nicht im Repository.
