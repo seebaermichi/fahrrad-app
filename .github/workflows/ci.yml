@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Syntax prüfen
+        run: |
+          node --check public/app.js
+          node --check public/sw.js
+          node --check scripts/make-icon.mjs
+          node -e "JSON.parse(require('fs').readFileSync('public/manifest.webmanifest', 'utf8'))"
+
+      - name: Versionsnummern vergleichen
+        run: |
+          app=$(sed -n "s/^const APP_VERSION = '\(.*\)'.*/\1/p" public/app.js)
+          sw=$(sed -n "s/^const VERSION = '\(.*\)'.*/\1/p" public/sw.js)
+          echo "app.js: $app, sw.js: $sw"
+          if [ -z "$app" ] || [ "$app" != "$sw" ]; then
+            echo "::error::Versionsnummern in app.js und sw.js sind verschieden."
+            exit 1
+          fi
