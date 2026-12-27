@@ -1,6 +1,6 @@
 // Erzeugt die App-Icons als PNG – ohne Bildbibliothek, nur mit zlib aus der Node-Standard-
 // bibliothek. So bleibt das Projekt ohne zusätzliche Abhängigkeiten und die Icons lassen
-// sich jederzeit neu bauen: `npm run icons`.
+// sich jederzeit neu bauen: `node scripts/make-icon.mjs`.
 
 import { deflateSync } from 'node:zlib'
 import { mkdirSync, writeFileSync } from 'node:fs'
