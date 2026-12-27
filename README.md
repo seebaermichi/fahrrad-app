@@ -98,10 +98,9 @@ nicht gemessen.
 
 **Stromsparmodus:**
 
-- iOS setzt die automatische Sperre dabei fest auf 30 Sekunden. Ob das Display-Anlassen der App
-  das im Stromsparmodus übersteuert, ist **noch nicht getestet**. Bleibt oben „Display an“
-  grün und geht das Display nicht aus, ist alles gut. Geht es doch aus, ist der
-  Stromsparmodus die wahrscheinliche Ursache.
+- iOS setzt die automatische Sperre dabei fest auf 30 Sekunden. Das Display-Anlassen der App
+  übersteuert das: Auf dem iPhone 16 bleibt das Display auch im Stromsparmodus an (getestet im
+  Dezember 2026).
 - Das GPS misst normal weiter.
 - Prozessor und Bildwiederholrate werden gedrosselt, die Karte scrollt etwas weniger flüssig.
   Für die App ist das unkritisch.

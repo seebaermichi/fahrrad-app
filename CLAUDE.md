@@ -17,6 +17,7 @@ Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Stufe 1 (
 - **Hosting** wie beim Wäsche-Tool (`../waesche-tool`): all-inkl Shared Hosting, Inhalt von `public/` nach `/apps/fahrrad-app/` (gleicher FTP-Zugang wie das Wäsche-Tool, er landet in `/apps/`; bis zum Umzug mit 0.5.2 lag die App in `/fahrrad.michael-becker-berlin.de/`). Das DNS liegt nicht bei all-inkl, sondern bei Servivum (CNAME `fahrrad` → `w019f654.kasserver.com`). HTTPS kommt über Let's Encrypt im KAS. Upload automatisch bei Push auf `main` per GitHub Actions (`.github/workflows/deploy.yml`), danach prüft Claude per `curl`, ob die Dateien auf dem Server identisch sind. Der Workflow löscht nichts und lässt die `.htaccess` nach der ersten Installation unberührt.
 - **Release:** Versionsnummer in `public/app.js` (`APP_VERSION`) **und** `public/sw.js` (`VERSION`) gleich hochzählen. Commit-Stil: „Version X.Y.Z: …“.
 - **Start per Overlay:** Beim Öffnen erscheint „Bereit zur Fahrt?“, ein Tipp startet die Fahrt und den Wake Lock. iOS erlaubt den Wake Lock nur nach einer Berührung. Eine automatische Erkennung des Losfahrens per Tempo will der Nutzer ausdrücklich **nicht**.
+- **Wake Lock im Stromsparmodus:** funktioniert auf dem iPhone 16, das Display bleibt trotz der festen 30-Sekunden-Sperre von iOS an (vom Nutzer im Dezember 2026 bestätigt).
 - **Keine Auto-Pause:** Stehzeit an der Ampel zählt bewusst zu Fahrzeit und Ø-Tempo. Höchstens später als abschaltbare Einstellung, Standard „aus“.
 - **Fahrtenbuch (0.3.0):** Reiter Fahrten / Statistik (Tag, Woche, Monat) / Touren. Höhenmeter aus GPS-Höhe, geglättet. Touren = gleicher Start und gleiches Ziel je ≤ 100 m (50 m verworfen, weil das GPS beim Start oft 20–30 m danebenliegt). Anderer Weg zwischen A und B ist ausdrücklich gewollt (Vergleich, welcher Weg schneller war). Touren lassen sich benennen.
 - **Taschen-Modus (0.4.0):** Wunsch der Tochter (älteres iPhone, vermutlich 12): Handy in der Tasche. Display sperren geht nicht (iOS stoppt das GPS), deshalb bleibt das Display an und zeigt Schwarz, Karte pausiert. Entsperren durch 3 s Halten aufs Schloss (ausdrücklich 3 s gewünscht).
@@ -63,7 +64,6 @@ Eine Web-App reicht für den Anwendungsfall aus. Die Browser-APIs liefern alles 
 - **Einstellungen:** Auto-Pause (Standard aus), ggf. weitere Schwellenwerte.
 - **Nur-Tacho-Ansicht:** Karte ausblenden, große Zahlen auf Schwarz. Das ist der wirksamste Hebel gegen Akku- und Datenverbrauch (siehe README → Akku und Stromsparmodus).
 - **Kartenkacheln zwischenspeichern** im Service Worker, dabei die OSM-Tile-Usage-Policy beachten.
-- **Noch zu testen:** Wake Lock im iOS-Stromsparmodus (automatische Sperre dort fest 30 s).
 
 ### Stufe 2 – Navigation (später)
 
