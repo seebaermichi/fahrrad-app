@@ -1,7 +1,7 @@
 // Fahrrad-App – Tacho, Track und Fahrtenbuch. Vanilla JS ohne Build-Schritt.
 //
 // Bei jedem Release die Versionsnummer hier UND in sw.js hochzählen (siehe README).
-const APP_VERSION = '0.5.1'
+const APP_VERSION = '0.5.2'
 
 ;(() => {
   'use strict'
@@ -1811,6 +1811,7 @@ ${segs}
       $('ready-text').textContent = text
       $('ready-cta').textContent = cta
       $('ready-skip').hidden = status !== 'idle'
+      $('ready-about').hidden = status !== 'idle'
       $('ready').hidden = false
     }
   }
@@ -1826,6 +1827,9 @@ ${segs}
     event.stopPropagation()
     $('ready').hidden = true
   })
+
+  // Nur den Link öffnen, nicht nebenbei die Fahrt starten.
+  $('ready-about').addEventListener('click', (event) => event.stopPropagation())
 
   async function initReady() {
     await restoring

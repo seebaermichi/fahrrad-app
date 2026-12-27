@@ -866,6 +866,12 @@ button {
   font-weight: 500;
 }
 
+.ready-about {
+  padding: 12px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
 /* --- Taschen-Modus -------------------------------------------------------------- */
 /* Bewusst fest dunkel und gedämpft, unabhängig von der Darstellung: Schwarz kostet auf OLED
    fast keinen Strom, und in der Tasche soll nichts hell leuchten. Liegt unter dem Start-Overlay,

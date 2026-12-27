@@ -9,7 +9,7 @@ Eine Web-App (PWA), die beim Fahrradfahren auf dem Smartphone am Lenker läuft u
 - Fahrzeit und Durchschnittsgeschwindigkeit
 - die gefahrene Strecke als Track auf einer Karte (von wo nach wo)
 
-Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Stufe 1 (MVP) ist umgesetzt und live unter https://fahrrad.michael-becker-berlin.de. Vorstellungsseite: `site/` → https://michael-becker-berlin.de/fahrrad/. Bedienung, Hosting und Technik stehen in der `README.md`. Gerät des Nutzers: iPhone 16.
+Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Stufe 1 (MVP) ist umgesetzt und live unter https://fahrrad.michael-becker-berlin.de. Vorstellungsseite: `public/ueber/` → https://fahrrad.michael-becker-berlin.de/ueber/. Bedienung, Hosting und Technik stehen in der `README.md`. Gerät des Nutzers: iPhone 16.
 
 ## Stand und getroffene Entscheidungen
 
@@ -21,7 +21,7 @@ Der Nutzer entwickelt die App selbst mit Claude Code in diesem Ordner. Stufe 1 (
 - **Fahrtenbuch (0.3.0):** Reiter Fahrten / Statistik (Tag, Woche, Monat) / Touren. Höhenmeter aus GPS-Höhe, geglättet. Touren = gleicher Start und gleiches Ziel je ≤ 100 m (50 m verworfen, weil das GPS beim Start oft 20–30 m danebenliegt). Anderer Weg zwischen A und B ist ausdrücklich gewollt (Vergleich, welcher Weg schneller war). Touren lassen sich benennen.
 - **Taschen-Modus (0.4.0):** Wunsch der Tochter (älteres iPhone, vermutlich 12): Handy in der Tasche. Display sperren geht nicht (iOS stoppt das GPS), deshalb bleibt das Display an und zeigt Schwarz, Karte pausiert. Entsperren durch 3 s Halten aufs Schloss (ausdrücklich 3 s gewünscht).
 - **Lücken ohne GPS (0.4.0):** Ab 15 s ohne brauchbaren Fix und 50 m Abstand bekommt der Trackpunkt eine `1` als fünftes Element. Die Strecke dorthin zählt als Luftlinie, wird gestrichelt gezeichnet und in der Fahrt mit Dauer und km genannt. Nachrechnen per Routing-Dienst wäre möglich, ist aber nicht beauftragt.
-- **Sicherung (0.5.0):** Daten hängen am Origin, ein Domainwechsel der App würde sie „verlieren“. Deshalb JSON-Sicherung/Wiederherstellung im Fahrtenbuch, Wiederherstellen ergänzt nur (nichts überschreiben, nichts löschen). Die App soll unter ihrer Adresse bleiben. Die Landing-Page liegt in `site/` (Ziel: `michael-becker-berlin.de/fahrrad/`) und verlinkt nur. Eigene Domain für später im Gespräch (Ideen z. B. radtacho.de, lenkertacho.de), noch nicht entschieden.
+- **Sicherung (0.5.0):** Daten hängen am Origin, ein Domainwechsel der App würde sie „verlieren“. Deshalb JSON-Sicherung/Wiederherstellung im Fahrtenbuch, Wiederherstellen ergänzt nur (nichts überschreiben, nichts löschen). Die App soll unter ihrer Adresse bleiben. Die Landing-Page liegt seit 0.5.2 in `public/ueber/` und wird mit der App hochgeladen (nicht auf der Hauptdomain: deren Nera-Deploy löscht fremde Ordner). Eigene Domain für später im Gespräch (Ideen z. B. radtacho.de, lenkertacho.de), noch nicht entschieden.
 - **Rechtliches (0.5.0):** Impressum = Link auf `michael-becker-berlin.de/de/impressum.html`. Eigene `public/datenschutz.html` für die App (Hosting, Standort nur lokal, OSM-Kacheln), verweist für Betroffenenrechte auf die allgemeine Erklärung. Leaflet selbst gehostet, damit außer OSM kein Drittanbieter bleibt. Links aus der App mit `target="_blank"`, damit eine laufende Fahrt nicht weg-navigiert wird.
 - **Offene App wird bei Updates nicht neu geladen**, das würde eine laufende Fahrt unterbrechen. Darin unterscheidet sie sich vom Wäsche-Tool.
 

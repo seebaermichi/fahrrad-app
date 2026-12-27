@@ -120,6 +120,7 @@ Hochgeladen wird **der Inhalt von `public/`**:
 ```
 index.html  app.js  style.css
 datenschutz.html         Datenschutzhinweise der App
+ueber/                   Landing-Page (Vorstellung der App)
 vendor/leaflet/          Leaflet 1.9.4 (JS, CSS, Bilder, Lizenz)
 sw.js                    Service Worker (App offline startbar)
 manifest.webmanifest
@@ -144,18 +145,18 @@ unten in der Fahrtenliste.
 
 ## Landing-Page
 
-Die Vorstellungsseite liegt in `site/` und gehört auf die Hauptdomain unter
-**https://michael-becker-berlin.de/fahrrad/** (Inhalt von `site/` in den Ordner `/fahrrad/`
-hochladen: `index.html` und die drei Icons). Sie ist eine einzelne HTML-Datei ohne Skripte und
-ohne fremde Server. Das Handy darauf ist mit HTML/CSS nachgebaut, kein Screenshot, und muss bei
-größeren Änderungen an der App von Hand angepasst werden.
+Die Vorstellungsseite liegt in `public/ueber/` und ist unter
+**https://fahrrad.michael-becker-berlin.de/ueber/** erreichbar. Sie wird mit der App hochgeladen
+und nutzt deren Icons und Manifest. Diese Adresse eignet sich zum Weitergeben, die App selbst
+bleibt unter `/`. Die Seite ist eine einzelne HTML-Datei ohne Skripte und ohne fremde Server.
+Das Handy darauf ist mit HTML/CSS nachgebaut, kein Screenshot, und muss bei größeren Änderungen
+an der App von Hand angepasst werden.
 
-Die App selbst bleibt unter ihrer Adresse, die Landing-Page verlinkt nur. Die Fahrten hängen
-an der Adresse der App (siehe „Daten sichern“). Impressum und allgemeine Datenschutzerklärung
-sind die der Hauptdomain, dazu `public/datenschutz.html` für die App.
+Die App verlinkt sie im Start-Overlay und unten im Fahrtenbuch („Über die App“). Impressum und
+allgemeine Datenschutzerklärung sind die der Hauptdomain, dazu `public/datenschutz.html` für die
+App.
 
-Lokal ansehen: `python3 -m http.server 8766 -d site`. Die Footer-Links auf Impressum und
-Datenschutz sind relativ zur Hauptdomain und gehen lokal ins Leere.
+Lokal ansehen: Server wie unter „Entwicklung“ starten, dann http://localhost:8000/ueber/.
 
 ## Entwicklung
 
